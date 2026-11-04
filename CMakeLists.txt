@@ -85,6 +85,16 @@ if (NOT CMAKE_CROSSCOMPILING)
     add_subdirectory(plugins/common/tests/midi)
 endif ()
 
+# gen-dsp's gigaverb (examples/gen-dsp): native or JUCE format, built as target gvrb
+option(GDSP_GVRB "build gen-dsp gigaverb, native format, as target gvrb" OFF)
+option(GDSP_GVBJ "build gen-dsp gigaverb, JUCE format, as target gvrb" OFF)
+if (GDSP_GVRB AND GDSP_GVBJ)
+    message(FATAL_ERROR "GDSP_GVRB and GDSP_GVBJ both build target gvrb: set one")
+endif ()
+if (GDSP_GVRB OR GDSP_GVBJ)
+    add_subdirectory(examples/gen-dsp)
+endif ()
+
 # set(CMAKE_FOLDER .)
 function(_juce_add_pips)
     file(GLOB headers

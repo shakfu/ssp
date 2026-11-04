@@ -1,0 +1,6 @@
+{
+  "tool": "gen-dsp",
+  "version": "0.6.1",
+  "platform": "ssp",
+  "name": "gigaverb"
+}
