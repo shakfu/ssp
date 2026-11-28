@@ -14,16 +14,8 @@
 #include <vector>
 
 #include "RadioEngine.h"
+#include "../../common/tests/EngineTest.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
-#define NEAR(a, b, tol) CHECK(std::fabs(double(a) - double(b)) <= (tol))
 
 using namespace radio;
 using namespace ssp::engine;
@@ -31,8 +23,6 @@ using namespace ssp::engine;
 static constexpr float SR = 48000.0f;
 static constexpr int BLOCK = 128;
 
-static void put16(FILE* f, uint16_t v) { std::fwrite(&v, 2, 1, f); }
-static void put32(FILE* f, uint32_t v) { std::fwrite(&v, 4, 1, f); }
 
 // headerless 16-bit mono; sample i is value(i)
 template <typename F>
@@ -42,40 +32,6 @@ static void writeRaw(const std::string& path, int frames, F value) {
     std::fclose(f);
 }
 
-// tag 1 (PCM) or 3 (float); a "LIST" chunk before "data" checks that unknown chunks are skipped
-template <typename F>
-static void writeWav(const std::string& path, int frames, int rate, int chans, int bits, int tag, F value) {
-    FILE* f = std::fopen(path.c_str(), "wb");
-    int bpf = chans * bits / 8;
-    std::fwrite("RIFF", 1, 4, f);
-    put32(f, uint32_t(4 + 24 + 12 + 8 + frames * bpf));
-    std::fwrite("WAVEfmt ", 1, 8, f);
-    put32(f, 16);
-    put16(f, uint16_t(tag));
-    put16(f, uint16_t(chans));
-    put32(f, uint32_t(rate));
-    put32(f, uint32_t(rate * bpf));
-    put16(f, uint16_t(bpf));
-    put16(f, uint16_t(bits));
-    std::fwrite("LIST", 1, 4, f);
-    put32(f, 3);
-    std::fwrite("abc\0", 1, 4, f);  // odd size, padded
-    std::fwrite("data", 1, 4, f);
-    put32(f, uint32_t(frames * bpf));
-    for (int i = 0; i < frames; i++)
-        for (int c = 0; c < chans; c++) {
-            float v = value(i, c);
-            if (tag == 3) {
-                std::fwrite(&v, 4, 1, f);
-            } else if (bits == 16) {
-                put16(f, uint16_t(int16_t(std::lround(v * 32767.0f))));
-            } else {
-                int32_t s = int32_t(std::lround(v * 8388607.0f));
-                std::fwrite(&s, 3, 1, f);
-            }
-        }
-    std::fclose(f);
-}
 
 static void testFiles(const std::string& dir) {
     std::string bank = dir + "/files";
@@ -114,21 +70,10 @@ static void testFiles(const std::string& dir) {
     CHECK(banks.size() == 1 && banks[0] == bank);  // no subdirectories: the root is the bank
 }
 
-struct Rig {
+struct Rig : Buffers<RadioEngine::I_MAX, RadioEngine::O_MAX> {
     RadioEngine e;
-    std::vector<float> in[RadioEngine::DECKS * RadioEngine::I_PER_DECK], out[RadioEngine::O_MAX];
-    const float* ip[RadioEngine::DECKS * RadioEngine::I_PER_DECK];
-    float* op[RadioEngine::O_MAX];
 
-    explicit Rig(const std::string& root) {
-        for (size_t c = 0; c < std::size(in); c++) {
-            in[c].assign(BLOCK, 0.0f);
-            ip[c] = in[c].data();
-        }
-        for (size_t c = 0; c < std::size(out); c++) {
-            out[c].assign(BLOCK, 0.0f);
-            op[c] = out[c].data();
-        }
+    explicit Rig(const std::string& root) : Buffers(BLOCK) {
         e.prepare(SR, BLOCK);
         e.setRawRate(SR);
         e.setRoot(root);
@@ -307,6 +252,38 @@ static void testFadeAndStart(const std::string& dir) {
     CHECK(v >= 15000.0f && v < 15000.0f + 0.05f * SR + BLOCK);
 }
 
+// moved(): Station and Start plus their CV, Speed plus its CV in octaves; NaN before a block
+static void testMoved(const std::string& dir) {
+    Rig r(dir);
+    CHECK(std::isnan(r.e.moved(0, RadioEngine::M_STATION)));
+    r.e.controls(0).station = 0.3f;
+    r.e.controls(0).start = 0.1f;
+    r.e.controls(0).speed = 0.5f;
+    r.cv(0, RadioEngine::I_STATION, 0.2f);
+    r.cv(0, RadioEngine::I_START, 0.3f);
+    r.cv(0, RadioEngine::I_SPEED, 0.2f);  // 1 V: an octave
+    r.run(float(BLOCK) / SR);
+    NEAR(r.e.moved(0, RadioEngine::M_STATION), 0.5f, 1e-6);
+    NEAR(r.e.moved(0, RadioEngine::M_START), 0.4f, 1e-6);
+    NEAR(r.e.moved(0, RadioEngine::M_SPEED), 1.5f, 1e-5);
+    NEAR(r.e.moved(1, RadioEngine::M_STATION), 0.0f, 1e-6);  // deck B: no CV
+}
+
+// A/B adds to the crossfade, A Level and B Level to the decks' levels, all clamped to 0..1
+static void testXfadeAndLevelCv(const std::string& dir) {
+    Rig r(dir);
+    r.e.setCrossfade(0.5f);
+    r.e.controls(0).level = 0.5f;
+    r.e.controls(1).level = 1.0f;
+    r.in[RadioEngine::I_XFADE].assign(BLOCK, 0.2f);
+    r.in[RadioEngine::I_LEVEL].assign(BLOCK, 0.3f);
+    r.in[RadioEngine::I_LEVEL + 1].assign(BLOCK, -0.4f);
+    r.run(float(BLOCK) / SR);
+    NEAR(r.e.movedCrossfade(), 0.7f, 1e-6);
+    NEAR(r.e.moved(0, RadioEngine::M_LEVEL), 0.8f, 1e-6);
+    NEAR(r.e.moved(1, RadioEngine::M_LEVEL), 0.6f, 1e-6);
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) return 2;
     if (argc > 2 && std::string(argv[2]) == "threads") {
@@ -318,6 +295,8 @@ int main(int argc, char** argv) {
     testOrderAndSettings(argv[1]);
     testEngine(argv[1]);
     testFadeAndStart(argv[1]);
+    testMoved(argv[1]);
+    testXfadeAndLevelCv(argv[1]);
     if (failures) std::fprintf(stderr, "%d failures\n", failures);
     return failures ? 1 : 0;
 }

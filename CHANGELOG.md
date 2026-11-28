@@ -4,6 +4,32 @@ Changes to the build, tools and presets. Each plugin keeps its own changelog in 
 
 ## [Unreleased]
 
+### Build and tools
+
+- `SSP_PLUGIN_EXPORTS(colour, categories...)` in `plugins/common/SSPApi.h` defines Synthor's four entry points; each `Source/SSPApi.cpp` is one line. The 21 hand copies had drifted: `brks`, `dexed` and `fsyn` lacked the debug-build `ScopedJuceInitialiser_GUI`. Review: [docs/dev/261128-review-shared-code.md](docs/dev/261128-review-shared-code.md).
+
+- `plugins/common/ssp` loses 8 files and 6 classes nothing used, about 2,100 lines. Binaries do not change; each plugin compiles 5 fewer files.
+
+- Script plugins share one MIDI input path: `ScriptEngine::midi()` gets every channel message, and by default passes notes to `midiNote()`. `csnd` now gets controllers and pitch bend; see its changelog.
+
+- `Clock::parse` reads `@clock` lines for `alda` and `mlsp`; `mlsp` now rejects a bad one, as `alda` did. See its changelog.
+
+- Shared in `plugins/common/engine`, from copies in the plugins:
+  - `Schmitt` (`Dsp.h`): gate and trigger inputs at 2 V on, 1 V off, in `rdio`, `strc`, `bard`, `edrm` and `sfct`. `rdio`'s reset and `sfct`'s cut had no hysteresis.
+  - `DeckMix` (`Dsp.h`): the crossfade, route and soft limit of `rdio`, `strc`, `bard` and `gltc`.
+  - `Handoff<T>` (`Handoff.h`): the lock-free stream hand-over between worker and audio in `rdio`, `strc` and `bard`.
+  - `ssp::value`, `whole` and `setParam` (`BaseParameter.h`) in eight processors. `setParam` wraps the write in a change gesture, which `dexd`'s writes lacked.
+
+- `EngineEditor` takes no browse folder (`{}`) for a module that loads no files, and then shows no Load: `gltc`, `edrm` and `chrs`.
+
+- The orange modulation mark that script modules show on a CV-moved control now appears in `chrs`, `rdio`, `strc`, `bard`, `gltc`, `brks` and `dexd`. Before, only the script modules' parameter class supplied it. `ssp::ModulatedFloatParameter` reads a value the engine stores each block through `ssp::engine::Moved<N>`; NaN hides the mark until the module first runs, as Synthor runs no module with nothing patched.
+
+- New fixed jacks, each appended after the plugin's existing inputs so that presets keep their jacks: `rdio` A/B and A/B Level; `bard` A/B Rate (V/oct) and A/B Play and Back triggers; `strc` A/B Position; `gltc` A/B, A/B Level and A/B Regen triggers; `edrm` Trig 1-4; `dexd` Resonance CV. See each plugin's changelog. `tools/py2rack/modules-local.json` lists them. Parameters still without CV get an assignable mapping in a later change; the audit is in [docs/dev/261128-review-shared-code.md](docs/dev/261128-review-shared-code.md).
+
+- `ScriptEngine::declare()` fixes an engine's controls for every program, and `compiled()` lets `compile()` pass the controls it read. An engine that declared its controls had to override `declared()` too, or the first compile replaced them with the program's `@pN` lines.
+
+- The C++ tests share `plugins/common/tests/Check.h` (`CHECK`, `NEAR`) and `EngineTest.h` (block buffers, `threadCount`, `rms`, WAV writing); 33 test files had their own copies. `NEAR` now prints both values and fails on NaN. `Schmitt`, `DeckMix` and `ScriptEngine`'s controls have their own tests.
+
 ## [0.6.0]
 
 One module is new since 0.5.0: `prdt`, so the release ships 20. `mlsp` is built from source only.

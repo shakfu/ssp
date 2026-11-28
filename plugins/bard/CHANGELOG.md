@@ -4,6 +4,12 @@ bard follows [semantic versioning](https://semver.org). Until 1.0.0, a minor ver
 
 The version is set in `CMakeLists.txt` (`project(BARD VERSION ...)`) and shown at the top right of the screen.
 
+## [Unreleased]
+
+- Six inputs, appended after A/B so that presets keep their jacks: In 10-11 `A Rate`, `B Rate`, V/oct on each deck's speed within Rate's 0.5x to 2.5x (with a mark on Rate); In 12-13 `A Play`, `B Play` and In 14-15 `A Back`, `B Back`, triggers that act as the buttons.
+
+- Book, Mark, Volume and A/B show an orange mark where their CV moves them, and the moved value. See [Using](../../docs/USING.md#buttons).
+
 ## [0.1.1] - 2026-10-24
 
 - A book whose `<shelf>/<name>` key ran past 255 characters added a resume entry on every save, until the table's 64 slots held only that book. The key is stored truncated and now matches truncated.

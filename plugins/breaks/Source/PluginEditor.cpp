@@ -32,8 +32,16 @@ void PluginEditor::drawStatus(Graphics& g, Rectangle<int> area) {
     }
     if (!s.loaded) return;
     g.setColour(Colours::white);
-    g.drawText("bank " + String(s.bank + 1) + "  sample " + String(s.slot + 1) + "  slice " + String(s.slice + 1),
-               area.removeFromTop(lineH), Justification::left);
+    // with Amen CV patched, the slice it last chose, which plays from the next beat, in orange as the marks are
+    auto line = area.removeFromTop(lineH);
+    String where = "bank " + String(s.bank + 1) + "  sample " + String(s.slot + 1) + "  slice " + String(s.slice + 1) +
+                   (s.slices ? "/" + String(s.slices) : String());
+    g.drawText(where, line, Justification::left);
+    if (s.amenSlice >= 0) {
+        g.setColour(Colours::orange);
+        g.drawText("CV slice " + String(s.amenSlice + 1), line, Justification::right);
+        g.setColour(Colours::white);
+    }
     g.drawText(String(s.tempo) + " bpm  " + (s.stopped ? "stopped" : "playing"), area.removeFromTop(lineH),
                Justification::left);
     g.setColour(Colours::grey);

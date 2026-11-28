@@ -1,33 +1,7 @@
 
 #include "../../ssp-sdk/Percussa.h"
 
-// you will need to create a SSPApi.cpp in your project file,
-// this will allows specifc to be overriden, though usually most of the default as ok
-
-/*
-// example: SSPApi.cpp
-// you'll want to override colour at least, you might want to overide name
-// usually createInstance is fine (and uses implementation in this file),
-// but specialised cases can override
-
-------
-
-#include "PluginProcessor.h"
-#include "SSPApi.h"
-
-extern "C" __attribute__ ((visibility("default")))
-Percussa::SSP::PluginDescriptor *createDescriptor() {
-    auto desc=SSP_createDescriptor();
-    desc->colour = Colours::red.getARGB();
-    return desc;
-}
-
-extern "C" __attribute__ ((visibility("default")))
-Percussa::SSP::PluginInterface *createInstance() {
-    return new SSP_PluginInterface(new PluginProcessor());
-
-}
-*/
+// Each plugin's Source/SSPApi.cpp includes this once and calls SSP_PLUGIN_EXPORTS (below).
 
 
 #include "SSPApiProcessor.h"
@@ -68,6 +42,36 @@ extern "C" __attribute__((visibility("default"))) void getApiVersion(unsigned& m
 #define CAT_OSCILLATOR "Oscillator"
 #define CAT_UTILITY "Utility"
 #define CAT_MIDI "Midi"
+
+// Synthor's four entry points for PluginProcessor, e.g. SSP_PLUGIN_EXPORTS(Colour(240, 160, 40), CAT_FX, CAT_MIDI).
+// The extended descriptor sets supportCompactUI_, so rack can host the plugin.
+#define SSP_PLUGIN_EXPORTS(COLOUR, ...)                                                                              \
+    extern "C" __attribute__((visibility("default"))) Percussa::SSP::PluginDescriptor* createDescriptor() {         \
+        auto desc = new Percussa::SSP::PluginDescriptor;                                                             \
+        SSP_defaultDescriptor(desc);                                                                                 \
+        desc->colour = (COLOUR).getARGB();                                                                           \
+        return desc;                                                                                                 \
+    }                                                                                                                \
+    extern "C" __attribute__((visibility("default"))) Percussa::SSP::PluginInterface* createInstance() {            \
+        SSP_DEBUG_JUCE_INITIALISER                                                                                   \
+        return new SSP_PluginInterface(new PluginProcessor());                                                       \
+    }                                                                                                                \
+    extern "C" __attribute__((visibility("default"))) bool apiExtensions() { return true; }                         \
+    extern "C" __attribute__((visibility("default"))) Percussa::SSP::PluginDescriptor* createExtendedDescriptor() { \
+        auto desc = new SSPExtendedApi::PluginDescriptor;                                                            \
+        SSP_defaultDescriptor(desc);                                                                                 \
+        desc->colour = (COLOUR).getARGB();                                                                           \
+        desc->supportCompactUI_ = true;                                                                              \
+        desc->categories_ = {__VA_ARGS__};                                                                           \
+        return desc;                                                                                                 \
+    }
+
+// a debug build loaded through this API has no MessageManager; this creates one for the call
+#ifdef JUCE_DEBUG
+#define SSP_DEBUG_JUCE_INITIALISER ScopedJuceInitialiser_GUI juceInitialiser_;
+#else
+#define SSP_DEBUG_JUCE_INITIALISER
+#endif
 
 
 #if 0

@@ -81,7 +81,7 @@ void ScsynthEngine::run(const float* const* in, float* const* out, int n) {
     world_.process(in, out, n, controls);
 }
 
-void ScsynthEngine::note(int note, int velocity) {
+void ScsynthEngine::midiNote(int note, int velocity) {
     if (velocity > 0) world_.noteOn(note, float(velocity) / 127.0f);
     else world_.noteOff(note);
 }
@@ -268,7 +268,7 @@ bool ScsynthEngine::compile(const std::string& text, const std::string& path, st
     if (ok) bank_.store(bank, std::memory_order_release);
     pending_.store(-1, std::memory_order_release);
     if (!ok) return false;
-    specs_ = specs;
+    compiled(specs);
     return true;
 }
 

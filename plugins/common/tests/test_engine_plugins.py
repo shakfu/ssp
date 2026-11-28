@@ -758,7 +758,8 @@ def test_dexed(plugins, tmp_path):
     bank = tmp_path / "bank.syx"
     cartridge(bank, [f"V{i}" for i in range(32)])
     r = subprocess.run([plugins, so("dexed"), "channels"], capture_output=True, text=True, timeout=60)
-    assert r.stdout.split("\n")[:5] == ["io 2 2", "input Cutoff CV", "input Mod CV", "output Out L", "output Out R"]
+    assert r.stdout.split("\n")[:6] == ["io 3 2", "input Cutoff CV", "input Mod CV", "input Resonance CV", "output Out L",
+                                         "output Out R"]
     # no notes: silent; the preset keeps the cartridge and the chosen voice's 155 bytes
     levels, state = run(plugins, "dexed", "prepare", 48000, 128, "set", "voice", 3, "set", "cartridge", bank,
                         "run", 0.1, 300, "level", 0, "render", tmp_path / "f.bgra", "state")

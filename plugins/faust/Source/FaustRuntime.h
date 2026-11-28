@@ -27,20 +27,18 @@ public:
     std::string status() const override;
     // Any one thread but audio, such as MIDI's: a note on (velocity 1..127) or off (0); dropped when
     // 256 are queued, or with no polyphonic program
-    void midi(int note, int velocity);
+    void midiNote(int note, int velocity) override;
     unsigned resets() const { return resets_.load(std::memory_order_relaxed); }
 
 protected:
     bool compile(const std::string& text, const std::string& path, std::string& error) override;
     const char* builtin() const override;
-    Specs declared(const std::string&) const override { return specs_; }
 
 private:
     struct Instance;
     static void destroy(Instance* i);
 
     const std::string libraries_;
-    Specs specs_;  // the last program compiled; compile() and declared() share a thread
     ssp::engine::ReloadGate<Instance> gate_;
     std::atomic<unsigned> resets_{ 0 };
     struct Note {

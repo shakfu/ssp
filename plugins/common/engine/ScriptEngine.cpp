@@ -225,26 +225,31 @@ std::string ScriptEngine::note() const {
 void ScriptEngine::run(const Source& src) {
     const std::string& path = src.path;
     std::string text = src.code, err;
+    auto attempt = [&](const std::string& code, const std::string& from, std::string& error) {
+        compiled_.reset();
+        return compile(code, from, error);
+    };
     bool ok;
     if (src.hasCode) {
-        ok = compile(text, path, err);
+        ok = attempt(text, path, err);
     } else if (path.empty()) {
-        ok = compile(builtin(), path, err);
+        ok = attempt(builtin(), path, err);
     } else if (!readProgram(path, text)) {
         ok = false;
         err = "cannot read " + path;
     } else {
-        ok = compile(text, path, err);
+        ok = attempt(text, path, err);
     }
     // nothing running: fall back to the built-in, so the plugin always sounds
     bool fellBack = false;
     if (!ok && !running_ && (src.hasCode || !path.empty())) {
         std::string ignored;
-        fellBack = compile(builtin(), std::string(), ignored);
+        fellBack = attempt(builtin(), std::string(), ignored);
     }
     running_ = running_ || ok || fellBack;
-    if (ok) setSpecs(declared(path.empty() && !src.hasCode ? std::string(builtin()) : text));
-    else if (fellBack) setSpecs(declared(builtin()));
+    auto specsOf = [&](const std::string& code) { return compiled_ ? *compiled_ : declared(code); };
+    if (!fixed_ && ok) setSpecs(specsOf(path.empty() && !src.hasCode ? std::string(builtin()) : text));
+    else if (!fixed_ && fellBack) setSpecs(specsOf(builtin()));
     std::lock_guard<std::mutex> lock(lock_);
     error_ = ok ? std::string() : fellBack ? err + " (built-in running)" : err;
 }

@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "Stretcher.h"
+#include "engine/Dsp.h"
+#include "engine/Handoff.h"
 #include "engine/Engine.h"
 #include "engine/ReloadGate.h"
 #include "engine/Station.h"
@@ -14,7 +16,7 @@
 
 namespace pstretch {
 
-enum class Route { Stereo, Split, Random };
+using Route = ssp::engine::Route;
 enum class Source { Live, Capture, File };
 enum class ModShape { Sine, Triangle, Follow };
 enum class ModTarget { Diffusion, Stretch, Tone };
@@ -28,7 +30,8 @@ public:
     static constexpr int WINDOWS[] = { 4096, 8192, 16384, 32768 };
     // inputs, per deck from in[deck * I_PER_DECK]; then the crossfade CV
     enum { I_IN, I_PITCH, I_STRETCH, I_MIX, I_GATE, I_PER_DECK };
-    enum { I_XFADE = DECKS * I_PER_DECK, I_MAX };
+    // then each deck's Position CV, appended so that presets keep their jacks
+    enum { I_XFADE = DECKS * I_PER_DECK, I_POSITION, I_MAX = I_POSITION + DECKS };
     enum { O_L, O_R, O_A, O_B, O_LFO_A, O_LFO_B, O_GATE_A, O_GATE_B, O_MAX };
 
     // Set from the audio thread before each process().
@@ -58,6 +61,12 @@ public:
 
     // audio thread
     Controls& controls(int d) { return ctl_[d]; }
+    // Any thread: deck d's control k as CV and the modulation moved it, in the control's units; NaN before
+    // a block, and for Diffuse and Tone while the modulation does not target them. M_XFADE is A/B's.
+    enum { M_STRETCH, M_DIFFUSE, M_PITCH, M_TONE, M_MIX, M_POSITION, M_PER_DECK };
+    static constexpr int M_XFADE = DECKS * M_PER_DECK;
+    float moved(int d, int k) const { return moved_[d * M_PER_DECK + k]; }
+    float movedCrossfade() const { return moved_[M_XFADE]; }
     void setCrossfade(float x) { xfade_ = x; }
     void setRoute(Route r);
     void setWindow(int n) { wantWindow_.store(n, std::memory_order_relaxed); }
@@ -79,8 +88,7 @@ private:
     struct Core;
 
     struct Link {                                    // audio <-> worker, per deck
-        std::atomic<ssp::engine::Stream*> next{ nullptr };
-        std::atomic<ssp::engine::Stream*> retired{ nullptr };
+        ssp::engine::Handoff<ssp::engine::Stream> stream;
         std::atomic<int> clip{ -1 };                 // the clip to open, audio -> worker
         std::atomic<float> position{ 0.0f };
         std::atomic<uint32_t> request{ 0 };          // bumped after clip and position are set
@@ -91,7 +99,8 @@ private:
     struct AudioDeck {
         ssp::engine::Stream* stream = nullptr;
         bool rewind = false;  // a new stream: restart the voice's file heads
-        bool frozen = false, freezeHigh = false, grabHigh = false, gateHigh = false;
+        bool frozen = false, freezeHigh = false, grabHigh = false;
+        ssp::engine::Schmitt gate;
         int clip = -1;              // clip requested
         float position = 0.0f;      // position requested
         int pendingClip = -1;       // a change waiting to settle
@@ -101,12 +110,11 @@ private:
         float lfoPhase = 0.0f, follow = 0.0f, lp = 0.0f, lfo = 0.5f;
         float tone = 1.0f;  // the low-pass coefficient this block, after modulation
         int gateOut = 0;  // samples left of the gate-out pulse
-        float panL = 0.7071f, panR = 0.7071f;
     };
 
     float modulate(int d, const float* const* in, int n, Stretcher& v);
     void feedFile(int d, Stretcher& v);
-    void requestFile(int d, int n);
+    void requestFile(int d, float positionCv, int n);
     void openClip(int d, int clip, float position);
     Core* build(int window);
 
@@ -119,8 +127,8 @@ private:
     Core* applied_ = nullptr;  // the core the voices were last set up in, audio thread
     std::vector<float> wet_[DECKS], file_;
     float xfade_ = 0.5f;
-    Route route_ = Route::Stereo;
-    uint32_t rng_ = 0x9e3779b9u;
+    ssp::engine::DeckMix mix_;
+    ssp::engine::Moved<DECKS * M_PER_DECK + 1> moved_;
     std::atomic<int> wantWindow_{ 8192 };
     std::atomic<int> window_{ 0 };  // the core's window, for display
     std::atomic<int> clips_{ 0 };

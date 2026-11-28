@@ -17,34 +17,17 @@
 #endif
 
 #include "FaustRuntime.h"
+#include "../../common/tests/EngineTest.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
-#define NEAR(a, b, tol) CHECK(std::fabs(double(a) - double(b)) <= (tol))
 
 using fstr::FaustRuntime;
 static constexpr int CH = FaustRuntime::CHANNELS;
 static constexpr int BLOCK = 128;
 
-struct Rig {
+struct Rig : Buffers<CH> {
     FaustRuntime e;
-    std::vector<float> in[CH], out[CH];
-    const float* ip[CH];
-    float* op[CH];
 
-    explicit Rig(const std::string& libraries) : e(libraries) {
-        for (int c = 0; c < CH; c++) {
-            in[c].assign(BLOCK, 0.0f);
-            out[c].assign(BLOCK, 0.0f);
-            ip[c] = in[c].data();
-            op[c] = out[c].data();
-        }
+    explicit Rig(const std::string& libraries) : Buffers(BLOCK), e(libraries) {
         e.prepare(48000.0f, BLOCK);
     }
     // mean |x| of channel c over `blocks` blocks
@@ -170,7 +153,7 @@ static void testThreads(const std::string& dir, const std::string& libraries) {
     });
     std::thread notes([&] {  // as the MIDI input thread
         for (int k = 0; !quit; k++) {
-            r.e.midi(40 + k % 30, k % 2 ? 100 : 0);
+            r.e.midiNote(40 + k % 30, k % 2 ? 100 : 0);
             std::this_thread::sleep_for(std::chrono::microseconds(500));
         }
     });
@@ -193,7 +176,7 @@ static int runExample(const std::string& path, const std::string& libraries) {
         return 1;
     }
     for (int p = 0; p < FaustRuntime::PARAMS; p++) r.e.setParam(p, std::max(r.e.spec(p).def, 0.0f));
-    r.e.midi(60, 100);  // a polyphonic example sounds; the rest drop it
+    r.e.midiNote(60, 100);  // a polyphonic example sounds; the rest drop it
     float peak[CH] = {};
     for (int b = 0, t = 0; b < 400; b++, t += BLOCK) {
         for (int f = 0; f < BLOCK; f++)
@@ -235,7 +218,7 @@ static void testCv(const std::string& dir, const std::string& libraries) {
 
 static void testMidi(const std::string& dir, const std::string& libraries) {
     Rig r(libraries);
-    r.e.midi(60, 100);  // the built-in drone has no voices: dropped
+    r.e.midiNote(60, 100);  // the built-in drone has no voices: dropped
     r.run(1);
     r.load(write(dir, "poly.dsp", POLY));
     CHECK(r.e.error().empty());
@@ -244,24 +227,24 @@ static void testMidi(const std::string& dir, const std::string& libraries) {
     r.e.setParam(0, 1.0f);
     r.run(1);
     NEAR(r.out[0][BLOCK - 1], 0.0f, 1e-6);
-    r.e.midi(69, 127);
+    r.e.midiNote(69, 127);
     r.run(1);
     NEAR(r.out[0][BLOCK - 1], 1.0f, 1e-5);
     NEAR(r.out[1][BLOCK - 1], 0.044f, 1e-5);  // 440 Hz
-    r.e.midi(81, 127);  // a second voice: 880 Hz
+    r.e.midiNote(81, 127);  // a second voice: 880 Hz
     r.run(1);
     NEAR(r.out[0][BLOCK - 1], 2.0f, 1e-5);
     NEAR(r.out[1][BLOCK - 1], 0.132f, 1e-5);
     r.e.setParam(0, 0.5f);  // level reaches both voices
     r.run(1);
     NEAR(r.out[0][BLOCK - 1], 1.0f, 1e-5);
-    r.e.midi(69, 0);
+    r.e.midiNote(69, 0);
     r.run(1);
     NEAR(r.out[1][BLOCK - 1], 0.088f, 1e-5);
-    r.e.midi(81, 0);
+    r.e.midiNote(81, 0);
     r.run(1);
     NEAR(r.out[0][BLOCK - 1], 0.0f, 1e-6);
-    for (int k = 0; k < 6; k++) r.e.midi(60 + k, 127);  // 6 notes, 4 voices: 4 sound
+    for (int k = 0; k < 6; k++) r.e.midiNote(60 + k, 127);  // 6 notes, 4 voices: 4 sound
     r.run(1);
     NEAR(r.out[0][BLOCK - 1], 2.0f, 1e-5);
     CHECK(r.e.status() == "MIDI notes: 9");
@@ -285,16 +268,6 @@ static void testFlushToZero(const std::string& dir, const std::string& libraries
 #endif
 }
 
-static int threadCount() {
-    int n = 0;
-    if (DIR* d = opendir("/proc/self/task")) {
-        while (dirent* e = readdir(d))
-            if (e->d_name[0] != '.') n++;
-        closedir(d);
-    }
-    return n;
-}
-
 // Synthor unloads fstr.so after its last module is deleted: no engine thread may outlive it. Runs
 // first, before any engine starts libfaust.
 static void testNoThreadsLeft(const std::string& dir, const std::string& libraries) {
@@ -302,7 +275,7 @@ static void testNoThreadsLeft(const std::string& dir, const std::string& librari
     {
         Rig r(libraries);
         r.load(write(dir, "poly.dsp", POLY));
-        r.e.midi(60, 100);
+        r.e.midiNote(60, 100);
         r.run(10);
     }
     CHECK(threadCount() == before);

@@ -14,16 +14,9 @@
 #include <vector>
 
 #include "BreaksEngine.h"
+#include "../../common/tests/Check.h"
 extern "C" uint64_t brks_golden(void);  // golden.c
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
 
 using namespace brks;
 using E = BreaksEngine;
@@ -340,6 +333,36 @@ static int bench(int argc, char** argv) {
     return 0;
 }
 
+
+// The Break and Sample knobs as a patched CV replaces them, and the slice Amen CV chose. The card has
+// no settings, so all three CVs are bipolar.
+static void testCvMarks() {
+    Rig r;
+    CHECK(std::isnan(r.e.moved(E::M_BREAK)) && std::isnan(r.e.moved(E::M_SAMPLE)));
+    r.e.load(card);
+    CHECK(r.waitLoaded());
+    r.run(0.1f);
+    CHECK(std::isnan(r.e.moved(E::M_BREAK)) && std::isnan(r.e.moved(E::M_SAMPLE)));  // unpatched
+    CHECK(r.e.status().amenSlice == -1);
+
+    r.e.cvPatched[1] = r.e.cvPatched[2] = true;
+    std::fill(r.in[E::I_BREAK].begin(), r.in[E::I_BREAK].end(), 0.2f);    // 1 V of -5..5
+    std::fill(r.in[E::I_SAMPLE].begin(), r.in[E::I_SAMPLE].end(), 1.0f);  // 5 V: the last sample
+    r.run(1.0f);
+    NEAR(r.e.moved(E::M_BREAK), 0.6f, 1e-6);
+    CHECK(r.e.status().slot == 2);
+    NEAR(r.e.moved(E::M_SAMPLE), 2.5f / 3.0f, 1e-6);  // the middle of the knob's span for sample 3
+
+    r.e.cvPatched[0] = true;
+    std::fill(r.in[E::I_AMEN].begin(), r.in[E::I_AMEN].end(), 0.5f);
+    r.run(0.5f);
+    Status s = r.e.status();
+    CHECK(s.amenSlice >= 0 && s.slices > 0 && unsigned(s.amenSlice) < s.slices);
+    r.e.cvPatched[0] = false;
+    r.run(0.1f);
+    CHECK(r.e.status().amenSlice == -1);
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) return 2;
     std::string a = argv[1];
@@ -359,6 +382,7 @@ int main(int argc, char** argv) {
         testTempo();
         testRestore();
         testBlockSizesAndRates();
+        testCvMarks();
     }
     if (failures) std::fprintf(stderr, "%d failures\n", failures);
     else std::printf("all passed\n");

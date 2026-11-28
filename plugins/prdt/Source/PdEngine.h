@@ -33,7 +33,7 @@ public:
     void process(const float* const* in, float* const* out, int n) override;
 
     // Any one thread other than audio: a MIDI channel message. Dropped when 256 are queued.
-    void midi(uint8_t status, uint8_t d1, uint8_t d2);
+    void midi(uint8_t status, uint8_t d1, uint8_t d2) override;
     // UI thread: MIDI activity, once a note has arrived, then the console's last lines
     std::string status() const override;
 

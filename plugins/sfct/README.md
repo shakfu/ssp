@@ -170,7 +170,7 @@ Press TRK+ after the last track.
 | In 3, 7, 11, 15 | T1-T4 Rate | V/oct. +1 V doubles the track's rate, -1 V halves it. Reverse stays reverse |
 | In 4, 8, 12, 16 | T1-T4 Pos | moves the track's loop 1 s per volt, keeping its length. It stops at 0 s and at the buffer end |
 | In 5, 9, 13, 17 | T1-T4 Rec | gate. The track records while the gate is above 2.5 V, as well as when rec is on |
-| In 6, 10, 14, 18 | T1-T4 Cut | trigger. The track jumps to its loop start on each rising edge above 2.5 V |
+| In 6, 10, 14, 18 | T1-T4 Cut | trigger. The track jumps to its loop start on each rising edge above 2 V; it must fall below 1 V before the next |
 
 | Output | Name | Signal |
 |-|-|-|

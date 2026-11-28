@@ -41,52 +41,6 @@ protected:
 };
 
 
-class SimpleValueControl : public BaseValueControl {
-public:
-    SimpleValueControl(const std::string& name, const std::string& label, std::function<void(float v)> cb,
-                       float min = 0.0f, float max = 1.0f, float def = 0.5f, float coarse = 0.1f, float fine = 0.01f);
-    void inc(bool coarse) override;
-    void dec(bool coarse) override;
-    void reset() override;
-
-    void valueChanged(float) override;
-
-protected:
-    void paint(juce::Graphics& g) override;
-
-private:
-    float coarseInc_ = 0.0f;
-    float fineInc_ = 0.0f;
-    std::function<void(float value)> callback_;
-    juce_UseDebuggingNewOperator
-};
-
-class LineValueControl : public SimpleValueControl {
-public:
-    LineValueControl(const std::string& name, const std::string& label, std::function<void(float v)> cb,
-                     float min = 0.0f, float max = 1.0f, float def = 0.5f, float coarse = 0.1f, float fine = 0.01f);
-
-protected:
-    void paint(juce::Graphics& g) override;
-    juce_UseDebuggingNewOperator
-};
-
-
-class BarValueControl : public SimpleValueControl {
-public:
-    BarValueControl(const std::string& name, const std::string& label, std::function<void(float v)> cb,
-                    float min = 0.0f, float max = 1.0f, float def = 0.5f, float coarse = 0.1f, float fine = 0.01f);
-
-    void displayValue(bool b) { displayValue_ = b; }
-
-protected:
-    bool displayValue_ = true;
-
-    void paint(juce::Graphics& g) override;
-    juce_UseDebuggingNewOperator
-};
-
-
 class ListValueControl : public BaseValueControl {
 public:
     ListValueControl(const std::string& name, std::function<void(float idx, const std::string& str)> cb,

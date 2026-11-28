@@ -6,7 +6,9 @@
 #include <string>
 #include <vector>
 
+#include "engine/Dsp.h"
 #include "engine/Engine.h"
+#include "engine/Handoff.h"
 #include "engine/Station.h"
 #include "engine/Stream.h"
 
@@ -24,7 +26,7 @@ struct Settings {
 };
 Settings readSettings(const std::string& root);
 
-enum class Route { Stereo, Split, Random };
+using Route = ssp::engine::Route;
 
 // Two independent virtual RadioMusic decks over one library of banks. Every station plays on a
 // free-running clock, so tuning to it lands where it would be had it played all along. File I/O runs
@@ -32,8 +34,10 @@ enum class Route { Stereo, Split, Random };
 class RadioEngine : public ssp::engine::Engine {
 public:
     static constexpr int DECKS = 2;
-    // CV inputs, per deck, from in[deck * I_PER_DECK]
+    // CV inputs, per deck, from in[deck * I_PER_DECK]; then the crossfade's and each deck's Level, appended so
+    // that presets keep their jacks
     enum { I_STATION, I_START, I_SPEED, I_RESET, I_PER_DECK };
+    enum { I_XFADE = DECKS * I_PER_DECK, I_LEVEL, I_MAX = I_LEVEL + DECKS };
     enum { O_L, O_R, O_A, O_B, O_MAX };
 
     // Set from the audio thread before each process().
@@ -56,6 +60,11 @@ public:
 
     // audio thread
     Controls& controls(int d) { return ctl_[d]; }
+    // Any thread: deck d's control k as its CV moved it, in the control's units; NaN before a block
+    enum { M_STATION, M_START, M_SPEED, M_LEVEL, M_PER_DECK };
+    static constexpr int M_XFADE = DECKS * M_PER_DECK;
+    float moved(int d, int k) const { return moved_[d * M_PER_DECK + k]; }
+    float movedCrossfade() const { return moved_[M_XFADE]; }
     void setCrossfade(float x);
     void setRoute(Route r);
     void setRawRate(float hz) { rawRate_.store(hz, std::memory_order_relaxed); }
@@ -84,8 +93,7 @@ private:
     static uint32_t pack(uint32_t gen, int station) { return gen << 16 | uint32_t(station + 1); }
 
     struct Shared {  // audio <-> worker
-        std::atomic<Stream*> next{ nullptr };     // published by the worker, taken by audio
-        std::atomic<Stream*> retired{ nullptr };  // handed back by audio for the worker to free
+        ssp::engine::Handoff<Stream> stream;
         std::atomic<int> bank{ -1 };              // wanted bank, audio -> worker
         std::atomic<uint32_t> gen{ 0 };           // scan generation, worker -> audio
         std::atomic<int> stations{ 0 };
@@ -112,8 +120,8 @@ private:
         float startKnob = -1.0f, startCv = 0.0f;  // last values, to detect a move
         uint32_t pending = 0;
         int64_t pendingAge = 0;  // samples the pending choice has held
-        bool resetHigh = false;
-        float panL = 0.7071f, panR = 0.7071f;
+        bool resetHeld = false;  // the Reset button
+        ssp::engine::Schmitt resetIn;
     };
 
     struct WorkerDeck {
@@ -144,11 +152,12 @@ private:
     std::atomic<uint64_t> clock_{ 0 };  // output frames since start
     std::atomic<float> rawRate_{ 44100.0f };
     std::atomic<int> banks_{ 0 };
-    float gA_ = 1.0f, gB_ = 1.0f;
     float fadeMs_ = 15.0f;
     bool startPotImmediate_ = false, startCvImmediate_ = false;
-    Route route_ = Route::Stereo;
-    uint32_t rng_ = 0x9e3779b9u;
+    ssp::engine::DeckMix mix_;
+    ssp::engine::Moved<DECKS * M_PER_DECK + 1> moved_;
+    float xfade_ = 0.5f;
+    uint32_t rng_ = 0x9e3779b9u;  // the static noise
 
     // worker
     std::vector<std::string> bankDirs_;

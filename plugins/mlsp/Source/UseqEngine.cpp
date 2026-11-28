@@ -120,8 +120,8 @@ bool UseqEngine::split(const std::string& text, int line, std::vector<Form>& for
     return true;
 }
 
-UseqEngine::Options UseqEngine::options(const std::string& text) {
-    Options o;
+bool UseqEngine::options(const std::string& text, Options& o, std::string& error) {
+    o = Options();
     std::istringstream lines(text);
     std::string line;
     while (std::getline(lines, line)) {
@@ -130,22 +130,16 @@ UseqEngine::Options UseqEngine::options(const std::string& text) {
         c = line.find_first_not_of("; \t", c);
         if (c == std::string::npos) continue;
         std::istringstream words(line.substr(c));
-        std::string word, arg;
+        std::string word, args;
         words >> word;
         if (word == "@reset") {
             o.reset = true;
         } else if (word == "@clock") {
-            words >> arg;
-            if (arg == "midi") {
-                o.clock = Clock::MIDI;
-            } else {
-                o.clock = Clock::INPUT;
-                int ppqn = arg.empty() ? 4 : std::atoi(arg.c_str());
-                o.ppqn = std::clamp(ppqn, 1, 96);
-            }
+            std::getline(words, args);
+            if (!Clock::parse(args, o.clock, o.ppqn, error)) return false;
         }
     }
-    return o;
+    return true;
 }
 
 bool UseqEngine::eval(sig::SignalEngine& engine, const std::string& text, const std::vector<Form>& forms,
@@ -178,7 +172,8 @@ bool UseqEngine::eval(sig::SignalEngine& engine, const std::string& text, const 
 
 bool UseqEngine::compile(const std::string& text, const std::string&, std::string& error) {
     std::vector<Form> forms;
-    if (!split(text, 1, forms, error)) return false;
+    Options o;
+    if (!split(text, 1, forms, error) || !options(text, o, error)) return false;
     auto fresh = std::make_unique<sig::SignalEngine>();
     std::lock_guard<std::mutex> evalGuard(evalLock());
     fresh->init_defaults();
@@ -193,7 +188,6 @@ bool UseqEngine::compile(const std::string& text, const std::string&, std::strin
     live_->state.is_playing = true;
     live_->state.current_time = tShown_.load(std::memory_order_relaxed);
     if (!eval(*live_, text, forms, error, nullptr)) return false;  // ran on a fresh engine, so not expected
-    Options o = options(text);
     clockSource_.store(o.clock, std::memory_order_relaxed);
     ppqn_.store(o.ppqn, std::memory_order_relaxed);
     reset_.store(o.reset, std::memory_order_relaxed);

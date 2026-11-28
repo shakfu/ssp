@@ -64,6 +64,9 @@ Pitch does not act on `dust` and `rhythm`.
 | 1 | `A Pitch` | V/oct, added to Pitch, within its +/-2 octaves |
 | 2, 3 | `A P1`, `A P2` | added to P1 and P2; 5 V spans the range |
 | 4-6 | `B Pitch`, `B P1`, `B P2` | as 1-3, for deck B |
+| 7 | `A/B` | added to A/B; 5 V spans the range |
+| 8, 9 | `A Level`, `B Level` | added to each deck's Level; 5 V spans the range |
+| 10, 11 | `A Regen`, `B Regen` | a rising edge above 2 V is Regen |
 
 | Out | Name | Carries |
 |-|-|-|

@@ -51,7 +51,12 @@ class DexedEngine : public ssp::engine::Engine {
 public:
     static constexpr int MAX_VOICES = 16;
     static constexpr int CHUNK = 64;  // Synth_Dexed renders whole chunks of _N_ samples
-    enum { I_CUTOFF, I_MOD, I_MAX };  // CV, read once per block: Cutoff adds; Mod is the wheel, if above it
+    // CV, read once per block: Cutoff and Resonance add; Mod is the wheel, if above it. Resonance is appended
+    // so that presets keep their jacks.
+    enum { I_CUTOFF, I_MOD, I_RESONANCE, I_MAX };
+    // Any thread: Cutoff and Resonance as their CV moved them, 0..1; NaN before a block
+    enum { M_CUTOFF, M_RESONANCE, M_MAX };
+    float moved(int k) const { return moved_[k]; }
     enum { O_L, O_R, O_MAX };
 
     DexedEngine();
@@ -81,7 +86,7 @@ public:
 private:
     class Synth;
 
-    void apply(float cvCutoff);
+    void apply(float cvCutoff, float cvResonance);
     void applyWheel(float cvMod);
     void handle(const Event& e);
     void releaseAll();
@@ -103,7 +108,8 @@ private:
     uint8_t held_[128] = {};  // pitch sent for each key, plus 1; 0 when up
     float fifo_[CHUNK] = {};
     int fifoPos_ = CHUNK;  // CHUNK: empty
-    float cutoffPlayed_ = -1.0f;
+    float cutoffPlayed_ = -1.0f, resonancePlayed_ = -1.0f;
+    ssp::engine::Moved<M_MAX> moved_;
     int wheelMidi_ = 0, wheelPlayed_ = -1;
 
     std::atomic<int> playing_{ 0 };

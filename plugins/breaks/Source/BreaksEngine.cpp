@@ -16,6 +16,8 @@ void core_engine_ssp_toggle_playback(CoreEngine*);
 void core_engine_ssp_step_bank(CoreEngine*, int steps);
 void core_engine_ssp_division(CoreEngine*, uint8_t division);
 void core_engine_ssp_tempo(CoreEngine*, uint16_t bpm);
+void core_engine_ssp_cv(CoreEngine*, bool* break_bipolar, int16_t* sample, int16_t* samples, int16_t* slice,
+                        int16_t* slices);
 }
 
 namespace brks {
@@ -113,6 +115,7 @@ void BreaksEngine::frame() {
     hist_[3][0] = pcm[0] / 32768.0f;
     hist_[3][1] = pcm[1] / 32768.0f;
     core_engine_ssp_outputs(core_, &trig_, &clock_);
+    core_engine_ssp_cv(core_, &breakBipolar_, &sample_, &samples_, &amenSlice_, &slices_);
     if (++frames_ % CORE_BLOCK) return;
 
     CoreDisplay d;
@@ -137,6 +140,8 @@ void BreaksEngine::frame() {
     for (int i = 0; i < 16; i++) status_.allowed |= uint16_t(s.runes[std::min<unsigned>(d.rune, 6)][i] << i);
     status_.triggerMode = s.trigger_mode;
     status_.division = s.division;
+    status_.amenSlice = amenSlice_;
+    status_.slices = unsigned(std::max<int16_t>(slices_, 0));
     saved_ = { s.tempo, s.bank, s.trigger_mode };
 }
 
@@ -193,6 +198,14 @@ void BreaksEngine::process(const float* const* in, float* const* out, int n) {
         out[O_TRIG][i] = trig_ ? 1.0f : 0.0f;
         out[O_CLOCK][i] = clock_ ? 1.0f : 0.0f;
     }
+
+    // as the firmware maps them: the ADC reads 512 + 102.4 a volt, clamped; Break spans 0 to 5 V, or -5 to 5 V
+    // bipolar; Sample picks sample * count / 1024 from the knob
+    const float none = std::numeric_limits<float>::quiet_NaN();
+    float v = std::clamp(in[I_BREAK][n - 1] * VOLTS, -5.0f, 5.0f);
+    float brk = breakBipolar_ ? v / 10.0f + 0.5f : v / 5.0f;
+    moved_.set(M_BREAK, n > 0 && cvPatched[1] ? std::clamp(brk, 0.0f, 1.0f) : none);
+    moved_.set(M_SAMPLE, n > 0 && cvPatched[2] && samples_ > 0 ? (float(sample_) + 0.5f) / float(samples_) : none);
 }
 
 void BreaksEngine::load(const std::string& path, int bank) {

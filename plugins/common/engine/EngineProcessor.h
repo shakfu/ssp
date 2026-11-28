@@ -35,7 +35,6 @@ protected:
     virtual void control(const float* const* in, int n) {}
 
     Engine& engine() { return *engine_; }
-    double sampleRate() const { return sampleRate_; }
 
     // Runs `fn` with idle() stopped, for message-thread work that touches the engine's idle state.
     template <typename Fn>

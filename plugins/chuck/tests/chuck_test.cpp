@@ -15,34 +15,17 @@
 #include <dirent.h>
 
 #include "ChuckEngine.h"
+#include "../../common/tests/EngineTest.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
-#define NEAR(a, b, tol) CHECK(std::fabs(double(a) - double(b)) <= (tol))
 
 using ck::ChuckEngine;
 static constexpr int CH = ChuckEngine::CHANNELS;
 static constexpr int BLOCK = 128;
 
-struct Rig {
+struct Rig : Buffers<CH> {
     ChuckEngine e;
-    std::vector<float> in[CH], out[CH];
-    const float* ip[CH];
-    float* op[CH];
 
-    explicit Rig(float sr = 48000.0f) {
-        for (int c = 0; c < CH; c++) {
-            in[c].assign(BLOCK, 0.0f);
-            out[c].assign(BLOCK, 0.0f);
-            ip[c] = in[c].data();
-            op[c] = out[c].data();
-        }
+    explicit Rig(float sr = 48000.0f) : Buffers(BLOCK) {
         e.prepare(sr, BLOCK);
     }
     // mean |x| of channel c over `blocks` blocks, with idle() between blocks as the worker would
@@ -276,7 +259,7 @@ static void testThreads(const std::string& dir) {
     });
     std::thread notes([&] {  // as the MIDI input thread
         for (int k = 0; !quit; k++) {
-            r.e.midi(40 + k % 30, k % 2 ? 100 : 0);
+            r.e.midiNote(40 + k % 30, k % 2 ? 100 : 0);
             std::this_thread::sleep_for(std::chrono::microseconds(500));
         }
     });
@@ -318,21 +301,21 @@ static void testMidi(const std::string& dir) {
     CHECK(r.e.error().empty());
     CHECK(r.e.status().empty());  // nothing until a note
     r.run(2);
-    r.e.midi(60, 127);
+    r.e.midiNote(60, 127);
     r.run(2);
     NEAR(r.out[0][BLOCK - 1], 1.0f, 1e-6);
     NEAR(r.out[1][BLOCK - 1], 0.60f, 1e-6);
-    r.e.midi(64, 64);  // three in one block: none lost
-    r.e.midi(67, 32);
-    r.e.midi(60, 0);
+    r.e.midiNote(64, 64);  // three in one block: none lost
+    r.e.midiNote(67, 32);
+    r.e.midiNote(60, 0);
     r.run(2);
     NEAR(r.out[1][BLOCK - 1], 0.60f, 1e-6);  // the last: note 60 off
     NEAR(r.out[0][BLOCK - 1], 0.0f, 1e-6);
     NEAR(r.out[2][BLOCK - 1], 0.03f, 1e-6);  // three note ons
     CHECK(r.e.status() == "MIDI notes: 3");
-    for (int k = 0; k < 300; k++) r.e.midi(40 + k % 40, 100);  // past the 128-note ring, a block apart
+    for (int k = 0; k < 300; k++) r.e.midiNote(40 + k % 40, 100);  // past the 128-note ring, a block apart
     for (int k = 0; k < 300; k++) {
-        r.e.midi(40, 100);
+        r.e.midiNote(40, 100);
         r.run(1);
     }
     NEAR(r.out[2][BLOCK - 1], (3 + 600) / 100.0f, 1e-4);
@@ -340,19 +323,9 @@ static void testMidi(const std::string& dir) {
     r.load(write(dir, "midi2.ck", MIDI));
     r.run(2);
     NEAR(r.out[2][BLOCK - 1], 0.0f, 1e-6);
-    r.e.midi(50, 100);
+    r.e.midiNote(50, 100);
     r.run(2);
     NEAR(r.out[2][BLOCK - 1], 0.01f, 1e-6);
-}
-
-static int threadCount() {
-    int n = 0;
-    if (DIR* d = opendir("/proc/self/task")) {
-        while (dirent* e = readdir(d))
-            if (e->d_name[0] != '.') n++;
-        closedir(d);
-    }
-    return n;
 }
 
 // Synthor unloads chuk.so after its last module is deleted: a thread the engine leaves behind then

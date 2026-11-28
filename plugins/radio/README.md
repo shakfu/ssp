@@ -75,8 +75,10 @@ The pages form three groups: deck A, deck B, and the global `mix` and `settings`
 | 1 | `A Station` | added to the dial; 5 V sweeps the whole bank |
 | 2 | `A Start` | added to Start; 5 V is the whole station |
 | 3 | `A Speed` | V/oct, added to Speed |
-| 4 | `A Reset` | a rising edge above 2.5 V resets the deck |
+| 4 | `A Reset` | a rising edge above 2 V resets the deck; it must fall below 1 V before the next |
 | 5-8 | `B Station`, `B Start`, `B Speed`, `B Reset` | as 1-4, for deck B |
+| 9 | `A/B` | added to A/B; 5 V spans the range |
+| 10, 11 | `A Level`, `B Level` | added to each deck's Level; 5 V spans the range |
 
 | Out | Name | Carries |
 |-|-|-|

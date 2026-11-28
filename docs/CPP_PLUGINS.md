@@ -152,40 +152,19 @@ AudioProcessor* JUCE_CALLTYPE createPluginFilter() {
 
 - the parameters for soft keys 1 to 8, or none;
 
-- the folder the Load browser opens at.
+- the folder the Load browser opens at, or `{}` for none.
 
-Soft key 5 is always Load. `svca` loads nothing and ignores it. A plugin that loads files subclasses `EngineEditor` and overrides `loaded()`; see `plugins/radio/Source/PluginEditor.h`.
+With a folder, soft key 5 is Load. With `{}` there is no Load, as for `svca`, which loads nothing. A plugin that loads files subclasses `EngineEditor` and overrides `loaded()`; see `plugins/radio/Source/PluginEditor.h`.
 
 ## 4. The SSP entry points
 
-`Source/SSPApi.cpp` exports the four C functions Synthor calls. Only the colour and the category change from plugin to plugin.
+`Source/SSPApi.cpp` exports the four C functions Synthor calls. `SSP_PLUGIN_EXPORTS` in `plugins/common/SSPApi.h` defines them from the colour and the categories:
 
 ```cpp
-static const Colour colour(240, 160, 40);
+#include "PluginProcessor.h"
+#include "SSPApi.h"
 
-extern "C" __attribute__((visibility("default"))) Percussa::SSP::PluginDescriptor* createDescriptor() {
-    auto desc = new Percussa::SSP::PluginDescriptor;
-    SSP_defaultDescriptor(desc);
-    desc->colour = colour.getARGB();
-    return desc;
-}
-
-extern "C" __attribute__((visibility("default"))) Percussa::SSP::PluginInterface* createInstance() {
-    return new SSP_PluginInterface(new PluginProcessor());
-}
-
-extern "C" __attribute__((visibility("default"))) bool apiExtensions() {
-    return true;
-}
-
-extern "C" __attribute__((visibility("default"))) Percussa::SSP::PluginDescriptor* createExtendedDescriptor() {
-    auto desc = new SSPExtendedApi::PluginDescriptor;
-    SSP_defaultDescriptor(desc);
-    desc->colour = colour.getARGB();
-    desc->supportCompactUI_ = true;  // rack can host it
-    desc->categories_.push_back(CAT_UTILITY);
-    return desc;
-}
+SSP_PLUGIN_EXPORTS(Colour(240, 160, 40), CAT_UTILITY)
 ```
 
 The categories are the `CAT_` macros in `plugins/common/SSPApi.h`.

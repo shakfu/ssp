@@ -12,12 +12,13 @@
 #include "Wsola.h"
 #include "engine/Dsp.h"
 #include "engine/Engine.h"
+#include "engine/Handoff.h"
 #include "engine/Station.h"
 #include "engine/Stream.h"
 
 namespace bard {
 
-enum class Route { Stereo, Split, Random };
+using Route = ssp::engine::Route;
 enum class Seq { Read, Recite, Wander };
 // at a segment end: the sidecar's loop= (hold if it has none), hold, or loop
 enum class LoopPolicy { File, Hold, Loop };
@@ -28,9 +29,10 @@ enum class LoopPolicy { File, Hold, Loop };
 class BardEngine : public ssp::engine::Engine {
 public:
     static constexpr int DECKS = 2;
-    // inputs, per deck from in[deck * I_PER_DECK]; then the crossfade CV
+    // inputs, per deck from in[deck * I_PER_DECK]; then the crossfade CV; then, a deck each, Rate (V/oct)
+    // and the Play and Back triggers, appended so that presets keep their jacks
     enum { I_BOOK, I_MARK, I_VOLUME, I_GATE, I_PER_DECK };
-    enum { I_XFADE = DECKS * I_PER_DECK, I_MAX };
+    enum { I_XFADE = DECKS * I_PER_DECK, I_RATE, I_PLAY = I_RATE + DECKS, I_BACK = I_PLAY + DECKS, I_MAX = I_BACK + DECKS };
     enum { O_L, O_R, O_A, O_B, O_ENV_A, O_ENV_B, O_GATE_A, O_GATE_B, O_MAX };
 
     // Set from the audio thread before each process().
@@ -62,6 +64,12 @@ public:
 
     // audio thread
     Controls& controls(int d) { return ctl_[d]; }
+    // Any thread: deck d's control k as its CV moved it, in the control's units; NaN before a block.
+    // M_XFADE is A/B's.
+    enum { M_BOOK, M_MARK, M_VOLUME, M_RATE, M_PER_DECK };
+    static constexpr int M_XFADE = DECKS * M_PER_DECK;
+    float moved(int d, int k) const { return moved_[d * M_PER_DECK + k]; }
+    float movedCrossfade() const { return moved_[M_XFADE]; }
     void setCrossfade(float x) { xfade_ = x; }
     void setRoute(Route r);
 
@@ -88,7 +96,7 @@ private:
     };
 
     struct Link {  // audio <-> worker, per deck
-        std::atomic<Cue*> next{ nullptr }, retired{ nullptr };
+        ssp::engine::Handoff<Cue> cue;
         // audio -> worker
         std::atomic<uint32_t> pos{ 0 }, gen{ 0 };  // playhead in source frames, of cue `gen`
         std::atomic<uint32_t> plays{ 0 }, backs{ 0 }, nexts{ 0 };
@@ -121,10 +129,10 @@ private:
         float roomSize = -1.0f;
         Room::Character character = Room::Character::Plate;
         float env = 0.0f, duckGain = 1.0f;
-        bool playHigh = false, backHigh = false, nextHigh = false, gateHigh = false;
+        bool playHigh = false, backHigh = false, nextHigh = false;
+        ssp::engine::Schmitt gate, playIn, backIn;
         uint32_t gates = 0;
         int gateOut = 0;  // samples left of the gate pulse
-        float panL = 0.7071f, panR = 0.7071f;
     };
 
     struct WorkerDeck {
@@ -162,7 +170,7 @@ private:
     void adopt(int d);
     void render(int d, float* mono, int n);
     bool pull(int d, float& out);
-    void updateFx(int d);
+    void updateFx(int d, float octaves);  // octaves: Rate's CV
 
     // worker thread
     void work(int d, int64_t now);
@@ -189,8 +197,8 @@ private:
     WorkerDeck wk_[DECKS];
     std::vector<float> mono_[DECKS], voice_;
     float xfade_ = 0.5f;
-    Route route_ = Route::Stereo;
-    uint32_t rng_ = 0x9e3779b9u;
+    ssp::engine::DeckMix mix_;
+    ssp::engine::Moved<DECKS * M_PER_DECK + 1> moved_;
 
     // worker
     std::string libRoot_;  // the root shelfDirs_, cfg_ and resume_ came from

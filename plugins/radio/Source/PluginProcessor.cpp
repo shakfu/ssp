@@ -21,14 +21,21 @@ PluginProcessor::PluginProcessor()
       startCvImm_(*vts().getParameter("start_cv_imm")) {
     init();
     for (int d = 0; d < DECKS; d++) decks_.push_back(std::make_unique<Deck>(vts(), d));
+    // the controls a CV moves show where it has moved them
+    for (int d = 0; d < DECKS; d++) {
+        auto show = [this, d](RangedAudioParameter& p, int k) {
+            static_cast<ssp::ModulatedFloatParameter&>(p).movedBy([this, d, k] { return radio().moved(d, k); });
+        };
+        show(deck(d).station, Engine::M_STATION);
+        show(deck(d).start, Engine::M_START);
+        show(deck(d).speed, Engine::M_SPEED);
+        show(deck(d).level, Engine::M_LEVEL);
+    }
+    static_cast<ssp::ModulatedFloatParameter&>(crossfade_).movedBy([this] { return radio().movedCrossfade(); });
     chooseRoot(DEFAULT_ROOT);
 }
 
-static void setParam(RangedAudioParameter& p, float v) {
-    p.beginChangeGesture();
-    p.setValueNotifyingHost(p.convertTo0to1(v));
-    p.endChangeGesture();
-}
+using ssp::setParam;
 
 void PluginProcessor::chooseRoot(const String& dir) {
     setRoot(dir);
@@ -53,7 +60,7 @@ AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLa
     for (int d = 0; d < DECKS; d++) {
         String n = String(deckName[d]) + " ";
         auto flt = [&](const char* id, const String& name, float lo, float hi, float def) {
-            params.add(std::make_unique<ssp::BaseFloatParameter>(deckId(d, id), n + name, lo, hi, def));
+            params.add(std::make_unique<ssp::ModulatedFloatParameter>(deckId(d, id), n + name, lo, hi, def));
         };
         flt("station", "Station", 0.0f, 1.0f, 0.0f);
         flt("start", "Start", 0.0f, 1.0f, 0.0f);
@@ -63,7 +70,7 @@ AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLa
         flt("bank", "Bank", 0.0f, 1.0f, 0.0f);
         params.add(std::make_unique<ssp::BaseBoolParameter>(deckId(d, "reset"), n + "Reset", false));
     }
-    params.add(std::make_unique<ssp::BaseFloatParameter>("xfade", "A/B", 0.0f, 1.0f, 0.5f));
+    params.add(std::make_unique<ssp::ModulatedFloatParameter>("xfade", "A/B", 0.0f, 1.0f, 0.5f));
     params.add(std::make_unique<ssp::BaseChoiceParameter>("route", "Route", StringArray{ "stereo", "split", "random" }, 0));
     StringArray rates;
     for (int r : RAW_RATES) rates.add(String(r));
@@ -81,13 +88,12 @@ PluginProcessor::BusesProperties PluginProcessor::getBusesProperties() {
     for (int d = 0; d < DECKS; d++)
         for (int i = 0; i < Engine::I_PER_DECK; i++)
             props.addBus(true, String(deckName[d]) + " " + cv[i], AudioChannelSet::mono());
+    for (auto* name : { "A/B", "A Level", "B Level" }) props.addBus(true, name, AudioChannelSet::mono());
     for (auto* name : { "Out L", "Out R", "A Out", "B Out" }) props.addBus(false, name, AudioChannelSet::mono());
     return props;
 }
 
-static float value(RangedAudioParameter& p) {
-    return p.convertFrom0to1(p.getValue());
-}
+using ssp::value;
 
 void PluginProcessor::control(const float* const*, int) {
     auto& e = radio();

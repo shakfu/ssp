@@ -99,7 +99,7 @@ public:
 
 ### A4. The SSP entry points
 
-Copy [`examples/tremolo/Source/SSPApi.cpp`](../examples/tremolo/Source/SSPApi.cpp). It reads the colour from `PluginProcessor::colour()`. Change the category if it is not an effect: the `CAT_` macros are in `plugins/common/SSPApi.h`.
+Copy [`examples/tremolo/Source/SSPApi.cpp`](../examples/tremolo/Source/SSPApi.cpp). It passes `PluginProcessor::colour()` to `SSP_PLUGIN_EXPORTS`. Change the category if it is not an effect: the `CAT_` macros are in `plugins/common/SSPApi.h`.
 
 ### A5. CMake
 

@@ -32,7 +32,7 @@ public:
     // Applies changed controls, which allocates in ChucK, then any queued load.
     void idle() override;
     // Any thread but audio, such as MIDI's: a note on (velocity 1..127) or off (0), to the globals.
-    void midi(int note, int velocity);
+    void midiNote(int note, int velocity) override;
     // UI thread: MIDI activity, once a note has arrived
     std::string status() const override;
     std::string parts() const override;

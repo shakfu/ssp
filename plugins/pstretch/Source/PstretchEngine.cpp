@@ -10,9 +10,7 @@ namespace pstretch {
 using ssp::engine::Station;
 using ssp::engine::Stream;
 
-static constexpr float CENTRE = 0.70710678f;
 static constexpr float TWO_PI = 6.28318530717958647692f;
-static constexpr float GATE_ON = 0.4f, GATE_OFF = 0.2f;  // 2 V and 1 V
 static constexpr float MOD_RATE_MIN = 0.03f;             // Hz at rate 0
 static constexpr float MOD_DIFFUSE = 0.5f;               // full-depth swings, as sk-engines
 static constexpr float MOD_STRETCH = 0.35f;
@@ -22,16 +20,6 @@ static constexpr float SETTLE_S = 0.06f;    // a clip or position change must ho
 static constexpr float POSITION_STEP = 0.01f;
 static constexpr float GATE_OUT_S = 0.005f;
 static constexpr int CHUNK = 512;  // Stretcher's work tick: samples, bins or butterflies
-
-// a Schmitt trigger over the block; true if it rose
-static bool rose(const float* x, int n, bool& high) {
-    bool up = false;
-    for (int i = 0; i < n; i++) {
-        if (!high && x[i] > GATE_ON) high = up = true;
-        else if (high && x[i] < GATE_OFF) high = false;
-    }
-    return up;
-}
 
 struct PstretchEngine::Core {
     static constexpr uint32_t RING = 1u << 18;  // 5.5 s at 48 kHz: the live history and capture span; two per voice
@@ -102,8 +90,6 @@ PstretchEngine::PstretchEngine() {
 
 PstretchEngine::~PstretchEngine() {
     for (int d = 0; d < DECKS; d++) {
-        delete sh_[d].next.load();
-        delete sh_[d].retired.load();
         delete au_[d].stream;
     }
     delete gate_.take();
@@ -127,15 +113,7 @@ void PstretchEngine::prepare(float sampleRate, int maxBlock) {
 }
 
 void PstretchEngine::setRoute(Route r) {
-    if (r == route_) return;
-    route_ = r;
-    if (r != Route::Random) return;
-    for (auto& a : au_) {
-        rng_ = rng_ * 1664525u + 1013904223u;
-        float p = float(rng_ >> 8) * (1.0f / 16777216.0f);
-        a.panL = std::cos(p * 1.5707963f);
-        a.panR = std::sin(p * 1.5707963f);
-    }
+    mix_.setRoute(r);
 }
 
 void PstretchEngine::setRoot(const std::string& dir) {
@@ -194,14 +172,25 @@ float PstretchEngine::modulate(int d, const float* const* in, int n, Stretcher& 
     v.set_diffusion(std::clamp(diffuse, 0.0f, 1.0f));
     v.set_pitch(std::exp2(std::clamp(oct, -MAX_OCTAVES, MAX_OCTAVES)));
     a.tone = std::clamp(tone, 0.0f, 1.0f);
-    return std::clamp(c.mix + in[I_MIX][n - 1], 0.0f, 1.0f);
+    float mix = c.mix + in[I_MIX][n - 1];
+
+    // the editor's markers, in the knobs' units: pitch 0..1 for +/-1 octave, tone before its square
+    const float none = std::numeric_limits<float>::quiet_NaN();
+    bool modulated = c.modDepth > 0.0f;
+    moved_.set(d * M_PER_DECK + M_STRETCH, stretch);
+    moved_.set(d * M_PER_DECK + M_DIFFUSE, modulated && c.modTarget == ModTarget::Diffusion ? diffuse : none);
+    moved_.set(d * M_PER_DECK + M_PITCH, oct * 0.5f + 0.5f);
+    moved_.set(d * M_PER_DECK + M_TONE, modulated && c.modTarget == ModTarget::Tone ? std::sqrt(a.tone) : none);
+    moved_.set(d * M_PER_DECK + M_MIX, mix);
+    return std::clamp(mix, 0.0f, 1.0f);
 }
 
 // Asks the worker for the selected clip at Position, once a change has held SETTLE_S.
-void PstretchEngine::requestFile(int d, int n) {
+void PstretchEngine::requestFile(int d, float positionCv, int n) {
     auto& a = au_[d];
     auto& c = ctl_[d];
     if (c.source != Source::File) {
+        moved_.set(d * M_PER_DECK + M_POSITION, std::numeric_limits<float>::quiet_NaN());  // Position plays no part
         a.clip = -1;  // entering File opens at once
         a.pendingAge = -1;
         return;
@@ -209,13 +198,15 @@ void PstretchEngine::requestFile(int d, int n) {
     uint32_t gen = gen_.load(std::memory_order_acquire);
     int count = clips_.load(std::memory_order_relaxed);
     int want = count > 0 ? std::clamp(int(c.clip * float(count)), 0, count - 1) : -1;
-    float pos = c.position;
+    float pos = std::clamp(c.position + positionCv, 0.0f, 1.0f);
+    moved_.set(d * M_PER_DECK + M_POSITION, pos);
     bool changed = gen != a.gen || want != a.clip || std::fabs(pos - a.position) > POSITION_STEP;
     if (!changed) {
         a.pendingAge = -1;
         return;
     }
-    if (a.pendingAge < 0 || want != a.pendingClip || pos != a.pendingPos) {
+    // within a step of the pending one, as noise on a CV is: the change still settles
+    if (a.pendingAge < 0 || want != a.pendingClip || std::fabs(pos - a.pendingPos) > POSITION_STEP) {
         a.pendingClip = want;
         a.pendingPos = pos;
         a.pendingAge = 0;
@@ -265,7 +256,7 @@ void PstretchEngine::process(const float* const* in, float* const* out, int n) {
         if (c.freeze && !a.freezeHigh) a.frozen = !a.frozen;
         a.freezeHigh = c.freeze;
         // the gate re-captures in Capture, else toggles freeze
-        if (rose(cv[I_GATE], n, a.gateHigh)) {
+        if (a.gate.rose(cv[I_GATE], n)) {
             if (c.source == Source::Capture) grab = true;
             else a.frozen = !a.frozen;
         }
@@ -279,9 +270,9 @@ void PstretchEngine::process(const float* const* in, float* const* out, int n) {
         v.set_sd(c.source == Source::File);  // entering restarts the file heads
 
         // a new stream replaces the old once the worker has freed the one before
-        if (s.retired.load(std::memory_order_acquire) == nullptr) {
-            if (Stream* next = s.next.exchange(nullptr, std::memory_order_acq_rel)) {
-                s.retired.store(a.stream, std::memory_order_release);
+        if (!s.stream.busy()) {
+            if (Stream* next = s.stream.take()) {
+                s.stream.retire(a.stream);
                 a.stream = next;
                 a.rewind = true;
             }
@@ -295,7 +286,7 @@ void PstretchEngine::process(const float* const* in, float* const* out, int n) {
         }
 
         mix[d] = modulate(d, cv, n, v);
-        requestFile(d, n);
+        requestFile(d, in[I_POSITION + d][n - 1], n);
         if (c.source == Source::File) feedFile(d, v);
         else v.write_input(cv[I_IN], size_t(n));
     }
@@ -308,13 +299,8 @@ void PstretchEngine::process(const float* const* in, float* const* out, int n) {
     gate_.end();
 
     float x = std::clamp(xfade_ + in[I_XFADE][n - 1], 0.0f, 1.0f);
-    float gA = x <= 0.5f ? 1.0f : 2.0f * (1.0f - x), gB = x >= 0.5f ? 1.0f : 2.0f * x;
-    float pLa, pRa, pLb, pRb;
-    switch (route_) {
-        case Route::Split: pLa = 1.0f, pRa = 0.0f, pLb = 0.0f, pRb = 1.0f; break;
-        case Route::Random: pLa = au_[0].panL, pRa = au_[0].panR, pLb = au_[1].panL, pRb = au_[1].panR; break;
-        default: pLa = pRa = pLb = pRb = CENTRE;
-    }
+    moved_.set(M_XFADE, x);
+    mix_.setCrossfade(x);
     auto& A = au_[0];
     auto& B = au_[1];
     const float* inA = in[I_IN];
@@ -326,8 +312,7 @@ void PstretchEngine::process(const float* const* in, float* const* out, int n) {
         B.lp += B.tone * (b - B.lp);
         out[O_A][i] = A.lp;
         out[O_B][i] = B.lp;
-        out[O_L][i] = ssp::engine::softLimit(A.lp * gA * pLa + B.lp * gB * pLb);
-        out[O_R][i] = ssp::engine::softLimit(A.lp * gA * pRa + B.lp * gB * pRb);
+        mix_.mix(A.lp, B.lp, out[O_L][i], out[O_R][i]);
         out[O_LFO_A][i] = A.lfo;
         out[O_LFO_B][i] = B.lfo;
         out[O_GATE_A][i] = A.gateOut > 0 ? 1.0f : 0.0f;
@@ -349,7 +334,7 @@ void PstretchEngine::openClip(int d, int clip, float position) {
         clip = -1;
     }
     s.open.store(clip, std::memory_order_relaxed);
-    delete s.next.exchange(st, std::memory_order_acq_rel);  // one the audio thread has not taken
+    s.stream.publish(st);
     live_[d] = st;
 }
 
@@ -373,7 +358,7 @@ void PstretchEngine::idle() {
     }
     for (int d = 0; d < DECKS; d++) {
         auto& s = sh_[d];
-        delete s.retired.exchange(nullptr, std::memory_order_acq_rel);
+        s.stream.reap();
         uint32_t r = s.request.load(std::memory_order_acquire);
         if (r != served_[d]) {
             served_[d] = r;

@@ -8,18 +8,11 @@
 #include <string>
 
 #include "keys/Highlight.h"
+#include "Check.h"
 
 extern "C" const TSLanguage *tree_sitter_chuck(void), *tree_sitter_faust(void), *tree_sitter_csound(void),
     *tree_sitter_sapf(void), *tree_sitter_alda(void);
 
-static int failures = 0;
-#define CHECK(cond)                                               \
-    do {                                                          \
-        if (!(cond)) {                                            \
-            std::printf("FAILED line %d: %s\n", __LINE__, #cond); \
-            failures++;                                           \
-        }                                                         \
-    } while (0)
 
 using ssp::Highlighter;
 

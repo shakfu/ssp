@@ -4,6 +4,12 @@ dexed follows [semantic versioning](https://semver.org). Until 1.0.0, a minor ve
 
 The version is set in `CMakeLists.txt` (`project(DEXED VERSION ...)`) and shown at the top right of the screen.
 
+## [Unreleased]
+
+- In 3 `Resonance CV` adds to Resonance, appended after Mod CV so that presets keep their jacks. Cutoff and Resonance show an orange mark where their CV moves them.
+
+- A MIDI program change or a voice step sets the Voice parameter as one edit, with begin and end gestures, as the encoders do.
+
 ## [0.1.0] - 2026-10-18
 
 - First version: Synth_Dexed `e3f524c`, played from MIDI, with DX7 cartridges from the card and 5 pages of performance controls. PG- and PG+ (Left and Right) step through the voices. See [README.md](README.md).

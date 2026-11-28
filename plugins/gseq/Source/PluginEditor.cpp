@@ -26,9 +26,7 @@ String noteName(int n) {
     return String(names[n % 12]) + String(n / 12 - 1);
 }
 
-float value(const RangedAudioParameter& p) {
-    return p.convertFrom0to1(p.getValue());
-}
+using ssp::value;
 
 void nudge(RangedAudioParameter& p, float by) {
     p.beginChangeGesture();

@@ -10,6 +10,9 @@ FaustProcessor::FaustProcessor(FaustEngineBase* e, juce::Colour colour)
     : EngineProcessor(buses(e->spec()), layout(e->spec()), std::unique_ptr<engine::Engine>(e)), colour_(colour) {
     init();
     for (auto& id : ids(faust().spec())) params_.push_back(vts().getParameter(id));
+    // every control has a CV input: each shows where its CV moves it
+    for (size_t i = 0; i < params_.size(); i++)
+        static_cast<ssp::ModulatedFloatParameter*>(params_[i])->movedBy([this, i] { return faust().moved(int(i)); });
 }
 
 // labels as parameter ids: lower case, [a-z0-9_], a repeated label numbered from 2
@@ -47,9 +50,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout FaustProcessor::layout(const
     for (size_t i = 0; i < spec.controls.size(); i++) {
         auto& k = spec.controls[i];
         if (k.step > 0.0f)
-            params.add(std::make_unique<ssp::BaseFloatParameter>(id[int(i)], k.label, k.lo, k.hi, k.init, k.step));
+            params.add(std::make_unique<ssp::ModulatedFloatParameter>(id[int(i)], k.label, k.lo, k.hi, k.init, k.step));
         else
-            params.add(std::make_unique<ssp::BaseFloatParameter>(id[int(i)], k.label, k.lo, k.hi, k.init));
+            params.add(std::make_unique<ssp::ModulatedFloatParameter>(id[int(i)], k.label, k.lo, k.hi, k.init));
     }
     return params;
 }

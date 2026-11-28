@@ -95,8 +95,9 @@ int32_t CsoundEngine::midiRead(CSOUND*, void* user, unsigned char* buf, int32_t 
     int32_t n = 0;
     Midi m;
     while (n + 3 <= nBytes && i->engine->midi_.try_dequeue(m)) {
-        std::copy(m.b, m.b + 3, buf + n);
-        n += 3;
+        int size = (m.b[0] & 0xE0) == 0xC0 ? 2 : 3;  // program change and channel pressure have one data byte
+        std::copy(m.b, m.b + size, buf + n);
+        n += size;
     }
     return n;
 }

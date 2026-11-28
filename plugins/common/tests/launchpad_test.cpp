@@ -6,18 +6,11 @@
 #include <vector>
 
 #include "launchpad/Launchpad.h"
+#include "Check.h"
 
 using namespace ssp::launchpad;
 using Bytes = std::vector<uint8_t>;
 
-static int failures = 0;
-#define CHECK(cond)                                               \
-    do {                                                          \
-        if (!(cond)) {                                            \
-            std::printf("FAILED line %d: %s\n", __LINE__, #cond); \
-            failures++;                                           \
-        }                                                         \
-    } while (0)
 
 static bool decoded(Bytes m, int x, int y, bool down, const Model& model = MINI_MK3, int velocity = 0) {
     Event e;

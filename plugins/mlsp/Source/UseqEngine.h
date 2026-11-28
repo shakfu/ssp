@@ -63,13 +63,13 @@ public:
     // bracket, an unclosed string or a form over MAX_FORM. `line` is the number of the text's first line.
     static bool split(const std::string& text, int line, std::vector<Form>& forms, std::string& error);
 
-    // The program's clock and reset lines.
+    // The program's clock and reset lines; false with `error` set for a bad @clock line.
     struct Options {
         ssp::engine::Clock::Source clock = ssp::engine::Clock::FREE;
         int ppqn = 4;
         bool reset = false;
     };
-    static Options options(const std::string& text);
+    static bool options(const std::string& text, Options& o, std::string& error);
 
 protected:
     bool compile(const std::string& text, const std::string& path, std::string& error) override;

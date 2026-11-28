@@ -10,6 +10,7 @@
 
 #include "GseqEngine.h"
 #include "LaunchpadView.h"
+#include "../../common/tests/Check.h"
 
 using gseq::GseqEngine;
 using gseq::LaunchpadView;
@@ -19,14 +20,6 @@ using ssp::launchpad::Led;
 using Step = GseqEngine::Step;
 using Row = GseqEngine::Row;
 
-static int failures = 0;
-#define CHECK(cond)                                               \
-    do {                                                          \
-        if (!(cond)) {                                            \
-            std::printf("FAILED line %d: %s\n", __LINE__, #cond); \
-            failures++;                                           \
-        }                                                         \
-    } while (0)
 
 static constexpr int RATE = 48000, BLOCK = 128, OUTS = 3 * GseqEngine::VOICES;
 

@@ -92,7 +92,7 @@ The buildroot sysroot ships LLVM 9.0.1 for the SSP: static libraries, headers an
 
 `plugins/faust` (`fstr`) is a `ScriptEngine`, like `csnd` and `chuk`: eight inputs and outputs, p1..p16, the program path in the preset.
 
-- **Controls come from the compiler.** `ScriptEngine::declared()` returns the specs a compile produced; the `@pN` comments `csnd` and `chuk` use are not read. The first 16 controls map to p1..p16.
+- **Controls come from the compiler.** `compile()` passes the specs it produced to `ScriptEngine::compiled()`; the `@pN` comments `csnd` and `chuk` use are not read. The first 16 controls map to p1..p16.
 
 - **Defaults apply on Load only.** A program chosen with Load sets its controls to the program's defaults once it compiles. Presets keep their values. A new module starts with every control at 0, so the built-in is written to sound there.
 

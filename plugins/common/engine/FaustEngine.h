@@ -4,6 +4,8 @@
 // inputs, then one CV per control; outputs are the kernel's. See docs/dev/faust.md.
 
 #include <algorithm>
+#include <atomic>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -58,12 +60,16 @@ public:
 
     // Audio thread: control i's value before its CV.
     void set(int i, float v) { base_[size_t(i)] = v; }
+    // Any thread: control i's value after its CV, as the last block applied it; NaN before the first
+    float moved(int i) const { return moved_[size_t(i)].load(std::memory_order_relaxed); }
 
 protected:
     void bind(int ins, int outs, Collector& c) {
         spec_ = { ins, outs, c.controls };
         zones_ = c.zones;
         for (auto& k : spec_.controls) base_.push_back(k.init);
+        moved_ = std::make_unique<std::atomic<float>[]>(base_.size());
+        for (size_t i = 0; i < base_.size(); i++) moved_[i].store(std::numeric_limits<float>::quiet_NaN());
     }
 
     // A CV adds to its control: 1.0 (5 V) spans the range. Read once per block.
@@ -72,6 +78,7 @@ protected:
             auto& k = spec_.controls[i];
             float v = base_[i] + in[size_t(spec_.ins) + i][0] * (k.hi - k.lo);
             *zones_[i] = std::min(std::max(v, k.lo), k.hi);
+            moved_[i].store(*zones_[i], std::memory_order_relaxed);
         }
     }
 
@@ -79,6 +86,7 @@ private:
     Spec spec_;
     std::vector<FAUSTFLOAT*> zones_;
     std::vector<float> base_;
+    std::unique_ptr<std::atomic<float>[]> moved_;
 };
 
 template <class Kernel>

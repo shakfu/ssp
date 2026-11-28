@@ -14,15 +14,8 @@
 #include <vector>
 
 #include "PstretchEngine.h"
+#include "../../common/tests/EngineTest.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
 
 using namespace pstretch;
 using E = PstretchEngine;
@@ -31,32 +24,14 @@ static constexpr float SR = 48000.0f;
 static constexpr int BLOCK = 128;
 static constexpr float PI = 3.14159265f;
 
-static void writeWav(const std::string& path, int frames, std::function<float(int)> value) {
-    FILE* f = std::fopen(path.c_str(), "wb");
-    auto put16 = [f](uint16_t v) { std::fwrite(&v, 2, 1, f); };
-    auto put32 = [f](uint32_t v) { std::fwrite(&v, 4, 1, f); };
-    std::fwrite("RIFF", 1, 4, f);
-    put32(uint32_t(36 + frames * 2));
-    std::fwrite("WAVEfmt ", 1, 8, f);
-    put32(16), put16(1), put16(1), put32(48000), put32(96000), put16(2), put16(16);
-    std::fwrite("data", 1, 4, f);
-    put32(uint32_t(frames * 2));
-    for (int i = 0; i < frames; i++) put16(uint16_t(int16_t(std::lround(value(i) * 32767.0f))));
-    std::fclose(f);
-}
 
-struct Rig {
+struct Rig : Buffers<E::I_MAX, E::O_MAX> {
     E e;
-    std::vector<float> in[E::I_MAX], out[E::O_MAX];
-    const float* ip[E::I_MAX];
-    float* op[E::O_MAX];
     int64_t t = 0;  // samples processed
     std::function<float(int64_t)> input = [](int64_t) { return 0.0f; };
     bool worker = true;  // run idle() between blocks, on this thread
 
-    Rig() {
-        for (int c = 0; c < E::I_MAX; c++) in[c].assign(BLOCK, 0.0f), ip[c] = in[c].data();
-        for (int c = 0; c < E::O_MAX; c++) out[c].assign(BLOCK, 0.0f), op[c] = out[c].data();
+    Rig() : Buffers(BLOCK) {
         e.prepare(SR, BLOCK);
     }
     void cv(int ch, float v) { std::fill(in[ch].begin(), in[ch].end(), v); }
@@ -74,11 +49,6 @@ struct Rig {
     }
 };
 
-static double rms(const std::vector<float>& v, size_t from = 0) {
-    double a = 0.0;
-    for (size_t i = from; i < v.size(); i++) a += double(v[i]) * v[i];
-    return v.size() > from ? std::sqrt(a / double(v.size() - from)) : 0.0;
-}
 
 static double tailRms(const std::vector<float>& v, float secs) {
     return rms(v, v.size() - size_t(secs * SR));
@@ -193,8 +163,8 @@ static void testPitchedGrainStaysInWrittenInput() {
 static void testFile(const std::string& dir) {
     std::string root = dir + "/clips";
     mkdir(root.c_str(), 0755);
-    writeWav(root + "/1.wav", 48000 * 3, [](int i) { return 0.5f * std::sin(2.0f * PI * 440.0f * float(i) / SR); });
-    writeWav(root + "/2.wav", 48000, [](int) { return 0.0f; });
+    writeMonoWav(root + "/1.wav", 48000 * 3, [](int i) { return 0.5f * std::sin(2.0f * PI * 440.0f * float(i) / SR); });
+    writeMonoWav(root + "/2.wav", 48000, [](int) { return 0.0f; });
     Rig r;
     r.e.setRoot(root);
     r.e.controls(0).stretch = 0.0f;
@@ -228,17 +198,15 @@ static void testBudgetKeepsUp() {
             e.setWindow(w);
             e.idle();
             for (int d = 0; d < E::DECKS; d++) e.controls(d).stretch = e.controls(d).diffuse = 0.0f;
-            std::vector<float> in[E::I_MAX], out[E::O_MAX];
-            const float* ip[E::I_MAX];
-            float* op[E::O_MAX];
-            for (int c = 0; c < E::I_MAX; c++) in[c].assign(size_t(block), 0.0f), ip[c] = in[c].data();
-            for (int c = 0; c < E::O_MAX; c++) out[c].assign(size_t(block), 0.0f), op[c] = out[c].data();
+            Buffers<E::I_MAX, E::O_MAX> buf(block);
+            auto& in = buf.in;
+            auto& out = buf.out;
             auto src = sine(300.0f);
             int64_t t = 0;
             int run[E::DECKS] = {}, longest = 0;
             for (int b = 0; b < int(4.0f * SR) / block; b++) {
                 for (int i = 0; i < block; i++) in[E::I_IN][size_t(i)] = in[E::I_PER_DECK + E::I_IN][size_t(i)] = src(t + i);
-                e.process(ip, op, block);
+                e.process(buf.ip, buf.op, block);
                 t += block;
                 if (t < int64_t(2.0f * SR)) continue;  // past the start-up latency
                 for (int d = 0; d < E::DECKS; d++)
@@ -285,7 +253,7 @@ static void testThreads(const std::string& dir) {
     std::string root = dir + "/tclips";
     mkdir(root.c_str(), 0755);
     for (int k = 0; k < 3; k++)
-        writeWav(root + "/" + std::to_string(k) + ".wav", 48000, [k](int i) { return 0.1f * float(k) * std::sin(float(i)); });
+        writeMonoWav(root + "/" + std::to_string(k) + ".wav", 48000, [k](int i) { return 0.1f * float(k) * std::sin(float(i)); });
     Rig r;
     r.worker = false;
     r.e.setRoot(root);
@@ -318,6 +286,43 @@ static void testThreads(const std::string& dir) {
     ui.join();
 }
 
+// moved(): Stretch, Pitch and Mix plus their CV; Diffuse only while the modulation targets it
+static void testMoved() {
+    Rig r;
+    CHECK(std::isnan(r.e.moved(0, E::M_STRETCH)));
+    auto& c = r.e.controls(0);
+    c.stretch = 0.5f;
+    c.pitch = 0.5f;
+    c.mix = 1.0f;
+    c.modDepth = 0.0f;
+    r.cv(E::I_STRETCH, 0.1f);
+    r.cv(E::I_PITCH, 0.2f);  // 1 V: an octave, the top of Pitch's +/-1
+    r.cv(E::I_MIX, -0.5f);
+    r.run(2.0f * BLOCK / SR);
+    NEAR(r.e.moved(0, E::M_STRETCH), 0.6f, 1e-6);
+    NEAR(r.e.moved(0, E::M_PITCH), 1.0f, 1e-6);
+    NEAR(r.e.moved(0, E::M_MIX), 0.5f, 1e-6);
+    CHECK(std::isnan(r.e.moved(0, E::M_DIFFUSE)) && std::isnan(r.e.moved(0, E::M_TONE)));
+    c.modDepth = 0.5f;
+    c.modTarget = ModTarget::Diffusion;
+    r.run(2.0f * BLOCK / SR);
+    CHECK(!std::isnan(r.e.moved(0, E::M_DIFFUSE)) && std::isnan(r.e.moved(0, E::M_TONE)));
+}
+
+// A Position adds to Position in File mode, and shows no mark in the others
+static void testPositionCv() {
+    Rig r;
+    auto& c = r.e.controls(0);
+    c.source = Source::Live;
+    r.cv(E::I_POSITION, 0.3f);
+    r.run(2.0f * BLOCK / SR);
+    CHECK(std::isnan(r.e.moved(0, E::M_POSITION)));
+    c.source = Source::File;
+    c.position = 0.2f;
+    r.run(2.0f * BLOCK / SR);
+    NEAR(r.e.moved(0, E::M_POSITION), 0.5f, 1e-6);
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) return 2;
     std::string dir = argv[1];
@@ -332,6 +337,8 @@ int main(int argc, char** argv) {
         testFile(dir);
         testBudgetKeepsUp();
         testWindowAndOutputs();
+        testMoved();
+        testPositionCv();
     }
     if (failures) std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures ? 1 : 0;

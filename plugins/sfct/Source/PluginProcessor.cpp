@@ -528,13 +528,7 @@ void PluginProcessor::processBlock(AudioSampleBuffer& buffer, MidiBuffer& midiMe
         cv[t].gate = buffer.getSample(ch + TI_REC, int(n) - 1) > 0.5f;
         cv[t].trig = false;
         const float* trig = buffer.getReadPointer(ch + TI_CUT);
-        bool high = trigHigh_[t];
-        for (unsigned i = 0; i < n; i++) {
-            bool h = trig[i] > 0.5f;
-            cv[t].trig = cv[t].trig || (h && !high);
-            high = h;
-        }
-        trigHigh_[t] = high;
+        cv[t].trig = cutIn_[t].rose(trig, int(n));
     }
 
     sfct::VoiceParams p[VOICES];

@@ -19,18 +19,10 @@
 
 #include "keys/KeyInput.h"
 #include "Teletype.h"
+#include "../../common/tests/Check.h"
 
 using ttyp::Teletype;
 
-static int failures = 0;
-
-#define CHECK(cond)                                                      \
-    do {                                                                 \
-        if (!(cond)) {                                                   \
-            std::fprintf(stderr, "%s:%d: FAIL %s\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                  \
-        }                                                                \
-    } while (0)
 
 static std::vector<char> image;
 

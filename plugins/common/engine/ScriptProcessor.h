@@ -80,6 +80,8 @@ public:
 
 protected:
     void control(const float* const* in, int n) override;
+    // MIDI input thread: channel messages to ScriptEngine::midi(); notes only while noteInput() is set
+    void midiMessageInput(const juce::MidiMessage& m) override;
     void customFromXml(juce::XmlElement*) override;
     void customToXml(juce::XmlElement*) override;
 

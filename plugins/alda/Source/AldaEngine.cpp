@@ -66,22 +66,7 @@ bool clockLine(const std::string& text, AldaEngine::Score& s, std::string& error
         if (c == std::string::npos || line[c] != '#') continue;
         size_t at = line.find("@clock", c);
         if (at == std::string::npos) continue;
-        std::istringstream words(line.substr(at + 6));
-        std::string w;
-        s.clock = AldaEngine::INPUT;
-        s.ppqn = 4;
-        if (!(words >> w)) continue;
-        if (w == "midi") {
-            s.clock = AldaEngine::MIDI;
-            continue;
-        }
-        char* end = nullptr;
-        long n = std::strtol(w.c_str(), &end, 10);
-        if (*end || n < 1 || n > 96) {
-            error = "@clock takes nothing, pulses per quarter note (1-96), or midi";
-            return false;
-        }
-        s.ppqn = int(n);
+        if (!ssp::engine::Clock::parse(line.substr(at + 6), s.clock, s.ppqn, error)) return false;
     }
     return true;
 }
@@ -350,7 +335,7 @@ void AldaEngine::process(const float* const* in, float* const* out, int n) {
     clock_.setSwing((value(SWING) - 50.0) / 50.0);
     for (int k = 0; k < VOICES; k++) mute_[k] = value(MUTE + k) >= 0.5f;
     const long mode = std::lround(value(CLOCK));
-    const Clock clock = !score_ ? FREE : mode == CLOCK_SCORE ? score_->clock : Clock(std::clamp(mode, 0L, 2L));
+    const Clock clock = !score_ ? ssp::engine::Clock::FREE : mode == CLOCK_SCORE ? score_->clock : Clock(std::clamp(mode, 0L, 2L));
     clock_.follow(ssp::engine::Clock::Source(clock), sampleRate());
     switch (clock_.transport()) {
     case ssp::engine::Clock::START: restart(); break;

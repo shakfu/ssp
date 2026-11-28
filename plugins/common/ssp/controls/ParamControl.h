@@ -62,16 +62,6 @@ private:
     juce_UseDebuggingNewOperator
 };
 
-class LineParamControl : public SimpleParamControl {
-public:
-    LineParamControl(Parameter& p, float coarse = 1.0f, float fine = 0.01f, juce::Colour fg = juce::Colours::red);
-
-protected:
-    void paint(juce::Graphics& g) override;
-    juce_UseDebuggingNewOperator
-};
-
-
 class BarParamControl : public SimpleParamControl {
 public:
     BarParamControl(Parameter& p, float coarse = 1.0f, float fine = 0.01f, juce::Colour fg = juce::Colours::red);

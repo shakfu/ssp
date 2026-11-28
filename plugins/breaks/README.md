@@ -141,7 +141,7 @@ Inputs 1-8 are triggers and the CVs start at input 9, the layout the repository'
 
 - In 4 and 5 act on the rising edge, however long the gate. Clock Out keeps its value after In 4 changes the rate; the status panel shows the rate playing.
 
-- CV inputs take -5 to +5 V. Each has the polarity the card's `settings` give it, bipolar by default. A patched CV replaces its knob, as on the hardware.
+- CV inputs take -5 to +5 V. Each has the polarity the card's `settings` give it, bipolar by default. A patched CV replaces its knob, as on the hardware. A patched Break or Sample CV shows as an orange mark on its knob's bar; a patched Amen CV shows the slice it chose, in orange on the status panel's first line.
 
 - Out L and Out R are at +/-5 V full scale. Trig and Clock Out are 0 or 5 V.
 

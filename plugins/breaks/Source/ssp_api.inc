@@ -108,3 +108,23 @@ void core_engine_ssp_tempo(CoreEngine *e,uint16_t bpm) {
     if(clock_input_absent)sf->bpm_tempo=bpm<30?30:bpm>300?300:bpm;
     core_leave(old);
 }
+
+// For the editor, every frame: the Break CV's polarity, the sample playing out of its bank's, and the
+// slice Amen CV last chose out of the sample's (-1 for none since it was patched). The firmware takes
+// that slice at the next beat and clears it, so this keeps the last one seen.
+static int16_t ssp_amen_slice=-1;
+
+void core_engine_ssp_cv(CoreEngine *e,bool *break_bipolar,int16_t *sample,int16_t *samples,int16_t *slice,
+                        int16_t *slices) {
+    CoreEngine *old=core_enter(e);
+    if(!cv_plugged[CV_AMEN])ssp_amen_slice=-1;
+    else if(cv_beat_current_override>=0)ssp_amen_slice=cv_beat_current_override;
+    *break_bipolar=global_break_cv_bipolar;
+    SampleList *bank=banks[sel_bank_cur];
+    *samples=bank?bank->num_samples:0;
+    *sample=sel_sample_cur;
+    *slices=bank&&sel_sample_cur<bank->num_samples&&bank->sample[sel_sample_cur].snd[FILEZERO]
+                ?bank->sample[sel_sample_cur].snd[FILEZERO]->slice_num:0;
+    *slice=ssp_amen_slice;
+    core_leave(old);
+}

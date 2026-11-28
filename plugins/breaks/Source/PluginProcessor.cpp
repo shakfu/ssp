@@ -5,9 +5,7 @@
 
 using brks::Panel;
 
-static float value(const RangedAudioParameter& p) {
-    return p.convertFrom0to1(p.getValue());
-}
+using ssp::value;
 
 // in Panel's K_ and B_ order
 static const char* const KNOB_IDS[Panel::K_MAX] = { "break", "grimoire", "amen", "random", "sample" };
@@ -23,6 +21,9 @@ PluginProcessor::PluginProcessor()
       tap_(*vts().getParameter("tap")),
       play_(*vts().getParameter("play")) {
     for (int k = 0; k < Panel::K_MAX; k++) knobs_[k] = vts().getParameter(KNOB_IDS[k]);
+    // a patched Break or Sample CV replaces its knob: the knob shows where
+    static_cast<ssp::ModulatedFloatParameter*>(knobs_[Panel::K_BREAK])->movedBy([this] { return brks().moved(brks::BreaksEngine::M_BREAK); });
+    static_cast<ssp::ModulatedFloatParameter*>(knobs_[Panel::K_SAMPLE])->movedBy([this] { return brks().moved(brks::BreaksEngine::M_SAMPLE); });
     brks().onIdle = [this] { syncTempo(); };
     init();
     if (File(DEFAULT_CARD).isDirectory()) loadCard(DEFAULT_CARD);
@@ -48,9 +49,7 @@ void PluginProcessor::syncTempo() {
     auto s = brks().status();
     if (!s.loaded || std::lround(v) == long(s.tempo)) return;
     tempoSet_ = tempoSeen_ = float(s.tempo);
-    tempo_.beginChangeGesture();
-    tempo_.setValueNotifyingHost(tempo_.convertTo0to1(tempoSet_));
-    tempo_.endChangeGesture();
+    ssp::setParam(tempo_, tempoSet_);
 }
 
 AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLayout() {
@@ -58,7 +57,7 @@ AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLa
     Panel d;
     const char* names[Panel::K_MAX] = { "Break", "Grimoire", "Amen", "Random", "Sample" };
     for (int k = 0; k < Panel::K_MAX; k++)
-        params.add(std::make_unique<ssp::BaseFloatParameter>(KNOB_IDS[k], names[k], 0.0f, 1.0f, d.knobs[k]));
+        params.add(std::make_unique<ssp::ModulatedFloatParameter>(KNOB_IDS[k], names[k], 0.0f, 1.0f, d.knobs[k]));
     params.add(std::make_unique<ssp::BaseFloatParameter>("volume", "Volume", 0.0f, 1.0f, d.volume));
     params.add(std::make_unique<ssp::BaseFloatParameter>("filter", "Filter", 0.0f, 1.0f, d.filter));
     params.add(std::make_unique<ssp::BaseFloatParameter>("gating", "Gating", 0.0f, 1.0f, d.gating));

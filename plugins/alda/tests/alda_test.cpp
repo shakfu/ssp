@@ -13,16 +13,8 @@
 #include <vector>
 
 #include "AldaEngine.h"
+#include "../../common/tests/EngineTest.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
-#define NEAR(a, b, tol) CHECK(std::fabs(double(a) - double(b)) <= (tol))
 
 using alda::AldaEngine;
 static constexpr int CH = AldaEngine::CHANNELS;
@@ -31,23 +23,14 @@ static constexpr float SR = 48000.0f;
 static constexpr int QUARTER = 24000;  // frames at 120 bpm
 static constexpr float VOLT = 0.2f;
 
-struct Rig {
+struct Rig : Buffers<CH> {
     AldaEngine e;
-    std::vector<float> in[CH], out[CH];
-    const float* ip[CH];
-    float* op[CH];
     long frame = 0;  // whole blocks run, so a run may pass its target by up to BLOCK - 1
     float last[CH] = {};
     std::vector<long> rises[CH];          // frames where an output went from 0 to above 0
     std::vector<float> cvAtRise[CH];      // output CH/2 + k at each rise of output k
 
-    explicit Rig(const std::string& code) {
-        for (int c = 0; c < CH; c++) {
-            in[c].assign(BLOCK, 0.0f);
-            out[c].assign(BLOCK, 0.0f);
-            ip[c] = in[c].data();
-            op[c] = out[c].data();
-        }
+    explicit Rig(const std::string& code) : Buffers(BLOCK) {
         for (int i = 0; i < AldaEngine::PARAMS; i++) e.setParam(i, std::max(e.spec(i).def, 0.0f));
         e.setParam(AldaEngine::CLOCK, e.spec(AldaEngine::CLOCK).unmap(AldaEngine::CLOCK_SCORE));  // as the plugin does
         e.prepare(SR, BLOCK);
@@ -341,9 +324,9 @@ static void testClockMidi() {
 static void testClockLine() {
     AldaEngine::Score s;
     std::string err;
-    CHECK(AldaEngine::build("# @clock 24\npiano: c", "", s, err) && s.clock == AldaEngine::INPUT && s.ppqn == 24);
-    CHECK(AldaEngine::build("# @clock midi\npiano: c", "", s, err) && s.clock == AldaEngine::MIDI);
-    CHECK(AldaEngine::build("piano: c", "", s, err) && s.clock == AldaEngine::FREE);
+    CHECK(AldaEngine::build("# @clock 24\npiano: c", "", s, err) && s.clock == ssp::engine::Clock::INPUT && s.ppqn == 24);
+    CHECK(AldaEngine::build("# @clock midi\npiano: c", "", s, err) && s.clock == ssp::engine::Clock::MIDI);
+    CHECK(AldaEngine::build("piano: c", "", s, err) && s.clock == ssp::engine::Clock::FREE);
     CHECK(!AldaEngine::build("# @clock fast\npiano: c", "", s, err) && err.find("@clock") != std::string::npos);
 }
 

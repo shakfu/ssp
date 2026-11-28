@@ -103,29 +103,6 @@ void SimpleParamControl::paint(juce::Graphics& g) {
     g.drawText(val, 0, h / 2, w, fh, juce::Justification::centred);
 }
 
-LineParamControl::LineParamControl(Parameter& p, float coarse, float fine, juce::Colour fg)
-    : SimpleParamControl(p, coarse, fine, fg) {
-
-      };
-
-void LineParamControl::paint(juce::Graphics& g) {
-    static constexpr unsigned fh = 16 * COMPACT_UI_SCALE;
-    int h = getHeight();
-    int w = getWidth();
-
-    auto& p = param_;
-
-    g.setFont(juce::Font(juce::FontOptions(juce::Font::getDefaultMonospacedFontName(), fh, juce::Font::plain)));
-
-    g.setColour(active() ? fg_ : juce::Colours::grey);
-    g.drawText(p.getName(32), 0, 0, w, fh, juce::Justification::centred);
-
-    g.setColour(active() ? juce::Colours::white : juce::Colours::grey);
-    auto val = getTextValue();
-    g.drawText(val, 0, h / 2, w, fh, juce::Justification::centred);
-}
-
-
 BarParamControl::BarParamControl(Parameter& p, float coarse, float fine, juce::Colour fg)
     : SimpleParamControl(p, coarse, fine, fg) {
 

@@ -50,7 +50,13 @@
       "B Mark",
       "B Volume",
       "B Gate",
-      "A/B"
+      "A/B",
+      "A Rate",
+      "B Rate",
+      "A Play",
+      "B Play",
+      "A Back",
+      "B Back"
     ],
     "outputs": [
       "Out L",
@@ -253,7 +259,8 @@
   "dexd": {
     "inputs": [
       "Cutoff CV",
-      "Mod CV"
+      "Mod CV",
+      "Resonance CV"
     ],
     "outputs": [
       "Out L",
@@ -286,7 +293,11 @@
   "edrm": {
     "inputs": [
       "Clock",
-      "Reset"
+      "Reset",
+      "Trig 1",
+      "Trig 2",
+      "Trig 3",
+      "Trig 4"
     ],
     "outputs": [
       "Out L",
@@ -437,7 +448,12 @@
       "A P2",
       "B Pitch",
       "B P1",
-      "B P2"
+      "B P2",
+      "A/B",
+      "A Level",
+      "B Level",
+      "A Regen",
+      "B Regen"
     ],
     "outputs": [
       "Out L",
@@ -584,7 +600,10 @@
       "B Station",
       "B Start",
       "B Speed",
-      "B Reset"
+      "B Reset",
+      "A/B",
+      "A Level",
+      "B Level"
     ],
     "outputs": [
       "Out L",
@@ -1060,7 +1079,9 @@
       "B Stretch",
       "B Mix",
       "B Gate",
-      "A/B"
+      "A/B",
+      "A Position",
+      "B Position"
     ],
     "outputs": [
       "Out L",

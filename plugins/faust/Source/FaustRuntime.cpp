@@ -195,7 +195,7 @@ std::string FaustRuntime::status() const {
     return s;
 }
 
-void FaustRuntime::midi(int note, int velocity) {
+void FaustRuntime::midiNote(int note, int velocity) {
     if (velocity > 0) notesReceived_.fetch_add(1, std::memory_order_relaxed);
     notes_.try_enqueue(Note{ uint8_t(note & 0x7F), uint8_t(velocity & 0x7F) });
 }
@@ -258,7 +258,7 @@ bool FaustRuntime::compile(const std::string& text, const std::string& path, std
     i->ip.assign(size_t(i->ins), i->zeros.data());
     i->op.assign(size_t(i->outs), i->scratch.data());
 
-    specs_ = i->specs;
+    compiled(i->specs);
     Instance* old = gate_.take();
     gate_.publish(i);
     destroy(old);

@@ -8,6 +8,7 @@
 
 #include "Engine.h"
 #include "Tempo.h"
+#include "engine/Dsp.h"
 #include "ssp/BaseProcessor.h"
 #include "ssp/controls/RmsTrack.h"
 
@@ -246,7 +247,7 @@ private:
     sfct::Engine engine_;
     bool cutHeld_[VOICES] = {};
     std::atomic<unsigned> cutMask_{ 0 };  // voices to cut to loop start after a load
-    bool trigHigh_[PAIRS] = {};            // cut trigger input state, per track
+    ssp::engine::Schmitt cutIn_[PAIRS];    // cut trigger inputs, per track
     double lastPhase_[PAIRS] = {};         // each track's last quantised phase, for Tn Phase
     std::atomic<unsigned> recOnceMask_{ 0 };
     sfct::ClockTempo tempo_;               // MIDI input thread only

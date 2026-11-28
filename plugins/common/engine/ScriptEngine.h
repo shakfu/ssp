@@ -2,9 +2,11 @@
 
 #include <array>
 #include <atomic>
+#include <cstdint>
 #include <deque>
 #include <functional>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -82,6 +84,14 @@ public:
     // UI thread: the names CodeKeys::wordType colours as built-ins; empty until known
     virtual std::vector<std::string> words() const { return {}; }
 
+    // MIDI input thread: a channel message, 0x80..0xEF, with d2 0 for a two-byte one. By default passes
+    // notes to midiNote(), a note off as velocity 0.
+    virtual void midi(uint8_t status, uint8_t d1, uint8_t d2) {
+        if ((status & 0xE0) == 0x80) midiNote(d1, (status & 0xF0) == 0x90 ? d2 : 0);
+    }
+    // MIDI input thread: a note on, or velocity 0 for a note off
+    virtual void midiNote(int note, int velocity) {}
+
     // A control as the running program declares it.
     struct ParamSpec {
         std::string label, unit;  // label empty: undeclared
@@ -126,6 +136,7 @@ protected:
     // overrides it.
     virtual bool readProgram(const std::string& path, std::string& text) const { return readText(path, text); }
     // After a compile() that succeeded, on its thread: the controls of `text`. By default its @pN lines.
+    // Not called for an engine that declare()s its controls, or after a compile() that called compiled().
     virtual Specs declared(const std::string& text) const { return parseSpecs(text); }
     // Worker thread, for the queue above: true with a note in `result`, or false with an error. By
     // default the engine runs whole programs only.
@@ -136,9 +147,13 @@ protected:
 
     float sampleRate() const { return sampleRate_; }
     int maxBlock() const { return maxBlock_; }
-    // In a constructor: controls the engine declares itself, before any program compiles. An engine that
-    // does also overrides declared(), so a compile keeps them.
-    void declare(const Specs& specs) { setSpecs(specs); }
+    // In a constructor: controls the engine declares itself, which every program then keeps.
+    void declare(const Specs& specs) {
+        fixed_ = true;
+        setSpecs(specs);
+    }
+    // In compile(), once it succeeds: the program's controls, as the engine read them while compiling.
+    void compiled(const Specs& specs) { compiled_ = specs; }
 
 private:
     void setSpecs(const Specs& specs);
@@ -151,6 +166,8 @@ private:
     std::atomic<float> cvVolts_[PARAMS] = {};
     Specs specs_;
     std::atomic<unsigned> specsGen_{ 0 };
+    bool fixed_ = false;              // declare()d: programs do not change the controls
+    std::optional<Specs> compiled_;   // from the last compile(), on its thread
 
     // a program file, or code given in place of its contents
     struct Source {

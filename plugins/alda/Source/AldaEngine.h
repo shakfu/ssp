@@ -78,10 +78,10 @@ public:
     void midiStart() { clock_.midiStart(); }
     void midiStop() { clock_.midiStop(); }
     void midiContinue() { clock_.midiContinue(); }
-    enum Clock : uint8_t { FREE, INPUT, MIDI };  // as ssp::engine::Clock::Source
+    using Clock = ssp::engine::Clock::Source;
     static constexpr int CLOCK_INPUT = 1;  // input 2
     struct Score {
-        Clock clock = FREE;
+        Clock clock = ssp::engine::Clock::FREE;
         int ppqn = 4;               // In 2's pulses per quarter note; MIDI clock has 24
         std::vector<Event> events;  // by tick; offs before ons at one tick
         int32_t length = BAR;       // ticks
@@ -102,7 +102,6 @@ protected:
     bool compile(const std::string& text, const std::string& path, std::string& error) override;
     const char* builtin() const override;
     bool dropAll(std::string& result) override;  // Ctrl-.: stop
-    Specs declared(const std::string&) const override { return controls(); }
 
 private:
     struct Voice {
@@ -149,8 +148,5 @@ private:
 };
 
 static_assert(AldaEngine::TICKS_PER_QUARTER == ssp::engine::Clock::TICKS_PER_QUARTER, "one tick for score and clock");
-static_assert(int(AldaEngine::FREE) == ssp::engine::Clock::FREE && int(AldaEngine::INPUT) == ssp::engine::Clock::INPUT &&
-                      int(AldaEngine::MIDI) == ssp::engine::Clock::MIDI,
-              "the score's clock is the Clock's source");
 
 }  // namespace alda

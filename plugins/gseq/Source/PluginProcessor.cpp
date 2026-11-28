@@ -15,9 +15,7 @@ namespace {
 std::mutex portsLock;
 std::set<int> portsUsed;  // the port numbers live instances hold
 
-float value(const RangedAudioParameter& p) {
-    return p.convertFrom0to1(p.getValue());
-}
+using ssp::value;
 }  // namespace
 
 PluginProcessor::PluginProcessor()

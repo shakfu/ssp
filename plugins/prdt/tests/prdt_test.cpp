@@ -22,34 +22,17 @@
 #include <sys/stat.h>
 
 #include "PdEngine.h"
+#include "../../common/tests/EngineTest.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
-#define NEAR(a, b, tol) CHECK(std::fabs(double(a) - double(b)) <= (tol))
 
 using prdt::PdEngine;
 static constexpr int CH = PdEngine::CHANNELS;
 static constexpr int BLOCK = 128;
 
-struct Rig {
+struct Rig : Buffers<CH> {
     PdEngine e;
-    std::vector<float> in[CH], out[CH];
-    const float* ip[CH];
-    float* op[CH];
 
-    explicit Rig(std::vector<std::string> searchPath = {}, float sr = 48000.0f): e(std::move(searchPath)) {
-        for (int c = 0; c < CH; c++) {
-            in[c].assign(BLOCK, 0.0f);
-            out[c].assign(BLOCK, 0.0f);
-            ip[c] = in[c].data();
-            op[c] = out[c].data();
-        }
+    explicit Rig(std::vector<std::string> searchPath = {}, float sr = 48000.0f) : Buffers(BLOCK), e(std::move(searchPath)) {
         e.prepare(sr, BLOCK);
         e.idle();
     }

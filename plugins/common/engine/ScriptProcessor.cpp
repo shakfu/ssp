@@ -167,6 +167,13 @@ void ScriptProcessor::control(const float* const* in, int) {
     script().readCv(in);
 }
 
+void ScriptProcessor::midiMessageInput(const juce::MidiMessage& m) {
+    const juce::uint8* raw = m.getRawData();
+    const int size = m.getRawDataSize();
+    if (size < 2 || raw[0] < 0x80 || raw[0] >= 0xF0) return;
+    script().midi(raw[0], raw[1], size > 2 ? raw[2] : 0);
+}
+
 void ScriptProcessor::customToXml(juce::XmlElement* xml) {
     xml->setAttribute("program", juce::String(script().path()));
     std::string code;

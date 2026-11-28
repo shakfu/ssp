@@ -33,6 +33,8 @@ struct Status {
     unsigned bank = 0, slot = 0, slice = 0, rune = 0, tempo = 0, triggerMode = 0, division = 0;
     uint16_t effects = 0;  // bit per active effect, in sf->fx_active's order (FX_ in definitions.h)
     uint16_t allowed = 0;  // bit per effect the rune allows, in the Grimoire's order (effectN-on)
+    int amenSlice = -1;    // the slice Amen CV last chose, -1 for none since it was patched
+    unsigned slices = 0;   // the sample's
 };
 
 // The settings a preset keeps besides the parameters.
@@ -66,6 +68,11 @@ public:
     // audio thread: set before each process()
     Panel panel;
     bool cvPatched[3] = {};  // Amen, Break, Sample: a patched CV replaces its knob, as on the hardware
+
+    // Any thread: the Break and Sample knobs as a patched CV replaces them, on the knobs' 0..1; NaN while
+    // unpatched, or before a block. Sample's is the middle of the knob's span for the sample playing.
+    enum { M_BREAK, M_SAMPLE, M_MAX };
+    float moved(int k) const { return moved_[k]; }
 
     // Message thread: queues a load of the card folder at `path`, a bank folder in it, a file in one,
     // or a folder holding cards (the first, by name). bank: the bank to start in, -1 for the card's first.
@@ -106,6 +113,10 @@ private:
     uint8_t division_ = 0xff;
     uint16_t tempo_;
     unsigned frames_ = 0;
+    // the firmware's, every frame: Break CV's polarity, the sample playing, the Amen CV's slice
+    bool breakBipolar_ = true;
+    int16_t sample_ = 0, samples_ = 0, amenSlice_ = -1, slices_ = 0;
+    ssp::engine::Moved<M_MAX> moved_;
     CoreControls controls_{};
 
     mutable std::mutex lock_;  // the fields below; the audio thread only tries it

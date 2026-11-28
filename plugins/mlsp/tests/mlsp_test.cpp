@@ -13,16 +13,8 @@
 #include <vector>
 
 #include "UseqEngine.h"
+#include "../../common/tests/EngineTest.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
-#define NEAR(a, b, tol) CHECK(std::fabs(double(a) - double(b)) <= (tol))
 
 using mlsp::UseqEngine;
 static constexpr int CH = UseqEngine::CHANNELS;
@@ -37,22 +29,13 @@ struct Engine : UseqEngine {
     using UseqEngine::compile;
 };
 
-struct Rig {
+struct Rig : Buffers<CH> {
     Engine e;
-    std::vector<float> in[CH], out[CH];
-    const float* ip[CH];
-    float* op[CH];
     long frame = 0;  // whole blocks run, so a run may pass its target by up to BLOCK - 1
     float last[CH] = {};
     std::vector<long> rises[CH];  // frames where an output went from 0 to above 0
 
-    explicit Rig(const std::string& code) {
-        for (int c = 0; c < CH; c++) {
-            in[c].assign(BLOCK, 0.0f);
-            out[c].assign(BLOCK, 0.0f);
-            ip[c] = in[c].data();
-            op[c] = out[c].data();
-        }
+    explicit Rig(const std::string& code) : Buffers(BLOCK) {
         e.prepare(SR, BLOCK);
         e.idle();
         if (!code.empty()) load(code);
@@ -157,6 +140,8 @@ static void testErrorKeepsProgram() {
     CHECK(r.e.error() == "line 2: form not closed");
     r.load("(a1 0.25))");
     CHECK(r.e.error() == "line 1: unexpected closing bracket");
+    r.load("; @clock fast\n(a1 0.25)");  // a bad clock line fails the program before it runs
+    CHECK(r.e.error().find("@clock") != std::string::npos);
     r.runTo(3 * BEAT);
     NEAR(r.at(A1), 0.5f, 1e-6);
 }
@@ -296,12 +281,18 @@ static void testSplit() {
 }
 
 static void testOptions() {
-    auto o = UseqEngine::options("; @clock 24\n;  @reset\n");
+    UseqEngine::Options o;
+    std::string err;
+    CHECK(UseqEngine::options("; @clock 24\n;  @reset\n", o, err));
     CHECK(o.clock == ssp::engine::Clock::INPUT && o.ppqn == 24 && o.reset);
-    o = UseqEngine::options(";; @clock midi");
+    CHECK(UseqEngine::options(";; @clock midi", o, err));
     CHECK(o.clock == ssp::engine::Clock::MIDI && !o.reset);
-    o = UseqEngine::options("(d1 1) ; @clock");
-    CHECK(o.clock == ssp::engine::Clock::FREE);
+    CHECK(UseqEngine::options("; @clock", o, err) && o.clock == ssp::engine::Clock::INPUT && o.ppqn == 4);
+    CHECK(UseqEngine::options("(d1 1) ; @clock", o, err) && o.clock == ssp::engine::Clock::FREE);
+    // a bad source or rate is an error, not a fallback
+    CHECK(!UseqEngine::options("; @clock fast", o, err) && err.find("@clock") != std::string::npos);
+    CHECK(!UseqEngine::options("; @clock 200", o, err));
+    CHECK(!UseqEngine::options("; @clock 0", o, err));
 }
 
 static void testLongProgram() {

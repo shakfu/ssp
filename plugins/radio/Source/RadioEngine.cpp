@@ -20,7 +20,6 @@ static constexpr float STATIC_S = 0.1f;       // tuning burst decay
 static constexpr float NOISE_FC = 1700.0f;    // static colour
 static constexpr float NOISE_LEVEL = 0.3f;
 static constexpr int64_t RESCAN_MS = 1000;
-static constexpr float CENTRE = 0.70710678f;
 static constexpr float START_STEP = 1.0f / 256.0f;  // a Start move smaller than this is noise
 
 static int64_t nowMs() {
@@ -34,8 +33,6 @@ RadioEngine::RadioEngine() {
 
 RadioEngine::~RadioEngine() {
     for (int d = 0; d < DECKS; d++) {
-        delete sh_[d].next.load();
-        delete sh_[d].retired.load();
         delete au_[d].cur.s;
         delete au_[d].prev.s;
     }
@@ -48,20 +45,11 @@ void RadioEngine::prepare(float sampleRate, int maxBlock) {
 }
 
 void RadioEngine::setCrossfade(float x) {
-    gA_ = x <= 0.5f ? 1.0f : 2.0f * (1.0f - x);
-    gB_ = x >= 0.5f ? 1.0f : 2.0f * x;
+    xfade_ = x;
 }
 
 void RadioEngine::setRoute(Route r) {
-    if (r == route_) return;
-    route_ = r;
-    if (r != Route::Random) return;
-    for (auto& a : au_) {
-        rng_ = rng_ * 1664525u + 1013904223u;
-        float p = float(rng_ >> 8) * (1.0f / 16777216.0f);
-        a.panL = std::cos(p * 1.5707963f);
-        a.panR = std::sin(p * 1.5707963f);
-    }
+    mix_.setRoute(r);
 }
 
 void RadioEngine::setRoot(const std::string& dir) {
@@ -162,12 +150,12 @@ void RadioEngine::process(const float* const* in, float* const* out, int n) {
         const float* const* cv = in + d * I_PER_DECK;
 
         // a finished fade hands the old stream back; a new one starts only once it has
-        if (a.prev.s != nullptr && a.fade >= 1.0f && s.retired.load(std::memory_order_acquire) == nullptr) {
-            s.retired.store(a.prev.s, std::memory_order_release);
+        if (a.prev.s != nullptr && a.fade >= 1.0f && !s.stream.busy()) {
+            s.stream.retire(a.prev.s);
             a.prev = Voice();
         }
         if (a.prev.s == nullptr) {
-            if (Stream* next = s.next.exchange(nullptr, std::memory_order_acq_rel)) {
+            if (Stream* next = s.stream.take()) {
                 a.prev = a.cur;
                 a.cur = Voice();
                 a.cur.s = next;
@@ -180,6 +168,8 @@ void RadioEngine::process(const float* const* in, float* const* out, int n) {
         int banks = banks_.load(std::memory_order_relaxed);
         s.bank.store(banks > 0 ? std::clamp(int(c.bank * float(banks)), 0, banks - 1) : -1, std::memory_order_relaxed);
         s.start.store(std::clamp(c.start + cv[I_START][n - 1], 0.0f, 1.0f), std::memory_order_relaxed);
+        moved_.set(d * M_PER_DECK + M_START, c.start + cv[I_START][n - 1]);
+        moved_.set(d * M_PER_DECK + M_STATION, c.station + cv[I_STATION][n - 1]);
 
         // the gen load pairs with the worker's release of the station count
         uint32_t gen = s.gen.load(std::memory_order_acquire);
@@ -197,10 +187,9 @@ void RadioEngine::process(const float* const* in, float* const* out, int n) {
         if (want != open && (c.noise >= STATIC_THRESH || settled))
             s.commit.store(packed, std::memory_order_release);
 
-        bool high = c.reset;
-        for (int i = 0; i < n; i++) high = high || cv[I_RESET][i] > 0.5f;
-        if (high && !a.resetHigh) s.reset.store(true, std::memory_order_release);
-        a.resetHigh = high;
+        bool pressed = c.reset && !a.resetHeld;
+        a.resetHeld = c.reset;
+        if (a.resetIn.rose(cv[I_RESET], n) || pressed) s.reset.store(true, std::memory_order_release);
 
         // Start Immediate: a move jumps to the new Start, as a reset does
         float cvStart = cv[I_START][n - 1];
@@ -211,29 +200,30 @@ void RadioEngine::process(const float* const* in, float* const* out, int n) {
         if (potMoved || a.startKnob < 0.0f) a.startKnob = c.start;
         if (cvMoved) a.startCv = cvStart;
 
-        render(d, mono_[d].data(), n, c.speed + cv[I_SPEED][n - 1] / ssp::engine::CV_PER_VOLT);
+        float speed = c.speed + cv[I_SPEED][n - 1] / ssp::engine::CV_PER_VOLT;
+        moved_.set(d * M_PER_DECK + M_SPEED, speed);
+        render(d, mono_[d].data(), n, speed);
     }
 
-    float pLa, pRa, pLb, pRb;
-    switch (route_) {
-        case Route::Split: pLa = 1.0f, pRa = 0.0f, pLb = 0.0f, pRb = 1.0f; break;
-        case Route::Random: pLa = au_[0].panL, pRa = au_[0].panR, pLb = au_[1].panL, pRb = au_[1].panR; break;
-        default: pLa = pRa = pLb = pRb = CENTRE;
-    }
-    float la = ctl_[0].level, lb = ctl_[1].level;
+    float x = std::clamp(xfade_ + in[I_XFADE][n - 1], 0.0f, 1.0f);
+    moved_.set(M_XFADE, x);
+    mix_.setCrossfade(x);
+    float la = ctl_[0].level + in[I_LEVEL][n - 1], lb = ctl_[1].level + in[I_LEVEL + 1][n - 1];
+    moved_.set(M_LEVEL, la);
+    moved_.set(M_PER_DECK + M_LEVEL, lb);
+    la = std::clamp(la, 0.0f, 1.0f), lb = std::clamp(lb, 0.0f, 1.0f);
     for (int i = 0; i < n; i++) {
         float A = mono_[0][size_t(i)] * la, B = mono_[1][size_t(i)] * lb;
         out[O_A][i] = A;
         out[O_B][i] = B;
-        out[O_L][i] = ssp::engine::softLimit(A * gA_ * pLa + B * gB_ * pLb);
-        out[O_R][i] = ssp::engine::softLimit(A * gA_ * pRa + B * gB_ * pRb);
+        mix_.mix(A, B, out[O_L][i], out[O_R][i]);
     }
     clock_.fetch_add(uint64_t(n), std::memory_order_relaxed);
 }
 
 // Replaces the stream the audio thread will pick up; one it has not picked up yet is freed here.
 void RadioEngine::publish(int d, Stream* s) {
-    delete sh_[d].next.exchange(s, std::memory_order_acq_rel);
+    sh_[d].stream.publish(s);
     wk_[d].live = s;
 }
 
@@ -283,7 +273,7 @@ void RadioEngine::idle() {
     for (int d = 0; d < DECKS; d++) {
         auto& w = wk_[d];
         auto& s = sh_[d];
-        delete s.retired.exchange(nullptr, std::memory_order_acq_rel);
+        s.stream.reap();
 
         int bank = s.bank.load(std::memory_order_relaxed);
         if (rescanAll || bank != w.bank || (w.stations.empty() && nowMs() >= w.rescanAt)) scanBank(d, bank);

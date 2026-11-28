@@ -4,15 +4,8 @@
 #include <vector>
 
 #include "keys/TextBuffer.h"
+#include "Check.h"
 
-static int failures = 0;
-#define CHECK(cond)                                               \
-    do {                                                          \
-        if (!(cond)) {                                            \
-            std::printf("FAILED line %d: %s\n", __LINE__, #cond); \
-            failures++;                                           \
-        }                                                         \
-    } while (0)
 
 int main() {
     ssp::TextBuffer b;

@@ -6,15 +6,8 @@
 
 #include "ChorusKernel.h"
 #include "engine/FaustEngine.h"
+#include "../../common/tests/EngineTest.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
 
 using Engine = ssp::faust::FaustEngine<ssp::faust::chorus::mydsp>;
 
@@ -23,16 +16,11 @@ static constexpr int BLOCK = 128;
 enum { DELAY, DEPTH, MIX, RATE, CONTROLS };
 static constexpr int NIN = 2 + CONTROLS;
 
-struct Rig {
+struct Rig : Buffers<NIN, 2> {
     Engine e;
-    std::vector<float> in[NIN], out[2];
-    const float* ip[NIN];
-    float* op[2];
     float sr;
 
-    explicit Rig(float rate = 48000.0f) : sr(rate) {
-        for (int c = 0; c < NIN; c++) in[c].assign(BLOCK, 0.0f), ip[c] = in[c].data();
-        for (int c = 0; c < 2; c++) out[c].assign(BLOCK, 0.0f), op[c] = out[c].data();
+    explicit Rig(float rate = 48000.0f) : Buffers(BLOCK), sr(rate) {
         e.prepare(sr, BLOCK);
     }
     void cv(int control, float v) {
@@ -122,8 +110,22 @@ static void testCv() {
     CHECK(peak > 0.1f && peak <= 1.0f);
 }
 
+// moved(): a control's value after its CV, clamped to the range, as the last block applied it
+static void testMoved() {
+    Rig r;
+    CHECK(std::isnan(r.e.moved(MIX)));  // no block run yet
+    r.e.set(MIX, 0.5f);
+    r.cv(MIX, 0.2f);  // 1 V: a fifth of the range
+    r.run(1, 0);
+    CHECK(std::fabs(r.e.moved(MIX) - 0.7f) < 1e-6f);
+    r.cv(MIX, 1.0f);  // held at the top
+    r.run(1, 0);
+    CHECK(r.e.moved(MIX) == 1.0f);
+}
+
 int main() {
     testSpec();
+    testMoved();
     testDry();
     testDelay();
     testCv();

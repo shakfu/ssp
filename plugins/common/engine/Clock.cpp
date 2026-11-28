@@ -1,9 +1,31 @@
 #include "Clock.h"
 
 #include <algorithm>
+#include <cstdlib>
+#include <sstream>
 #include <cmath>
 
 namespace ssp::engine {
+
+bool Clock::parse(const std::string& args, Source& source, int& ppqn, std::string& error) {
+    std::istringstream words(args);
+    std::string w;
+    source = INPUT;
+    ppqn = 4;
+    if (!(words >> w)) return true;
+    if (w == "midi") {
+        source = MIDI;
+        return true;
+    }
+    char* end = nullptr;
+    long n = std::strtol(w.c_str(), &end, 10);
+    if (*end || n < 1 || n > 96) {
+        error = "@clock takes nothing, pulses per quarter note (1-96), or midi";
+        return false;
+    }
+    ppqn = int(n);
+    return true;
+}
 
 void Clock::midiClock(double seconds) {
     double gap = seconds - lastMidiTick_;

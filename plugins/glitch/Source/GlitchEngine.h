@@ -6,18 +6,21 @@
 #include <atomic>
 
 #include "GlitchVoice.h"
+#include "engine/Dsp.h"
 #include "engine/Engine.h"
 
 namespace glitch {
 
-enum class Route { Stereo, Split, Random };
+using Route = ssp::engine::Route;
 
 // Two independent lo-fi noise voices, each running one of the 12 Noisferatu algorithms.
 class GlitchEngine : public ssp::engine::Engine {
 public:
     static constexpr int DECKS = 2;
-    // CV inputs, per deck, from in[deck * I_PER_DECK]
+    // CV inputs, per deck, from in[deck * I_PER_DECK]; then the crossfade's, each deck's Level and each deck's
+    // Regen trigger, appended so that presets keep their jacks
     enum { I_PITCH, I_P1, I_P2, I_PER_DECK };
+    enum { I_XFADE = DECKS * I_PER_DECK, I_LEVEL, I_REGEN = I_LEVEL + DECKS, I_MAX = I_REGEN + DECKS };
     enum { O_L, O_R, O_A, O_B, O_MAX };
 
     // Set from the audio thread before each process().
@@ -35,6 +38,11 @@ public:
 
     // audio thread
     Controls& controls(int d) { return ctl_[d]; }
+    // Any thread: deck d's control k as its CV moved it, in the control's units; NaN before a block
+    enum { M_P1, M_P2, M_PITCH, M_LEVEL, M_PER_DECK };
+    static constexpr int M_XFADE = DECKS * M_PER_DECK;
+    float moved(int d, int k) const { return moved_[d * M_PER_DECK + k]; }
+    float movedCrossfade() const { return moved_[M_XFADE]; }
     void setCrossfade(float x);
     void setRoute(Route r);
 
@@ -48,17 +56,17 @@ private:
         float p1 = -1.0f, p2 = -1.0f, pitch = -1.0f;
         float lp = 0.0f;
         bool regenHigh = false;
-        float panL = 0.7071f, panR = 0.7071f;
+        ssp::engine::Schmitt regenIn;
     };
 
-    void apply(int d, const float* const* cv, int n);
+    void apply(int d, const float* const* cv, const float* regen, int n);
 
     Controls ctl_[DECKS];
     Deck dk_[DECKS];
     std::atomic<int> shown_[DECKS] = { { 0 }, { 0 } };
-    float gA_ = 1.0f, gB_ = 1.0f;
-    Route route_ = Route::Stereo;
-    uint32_t rng_ = 0x9e3779b9u;
+    ssp::engine::DeckMix mix_;
+    ssp::engine::Moved<DECKS * M_PER_DECK + 1> moved_;
+    float xfade_ = 0.5f;
 };
 
 }  // namespace glitch

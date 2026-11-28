@@ -103,6 +103,7 @@ A control reads its value in its declared range, 0 to 1 without one, and follows
 | `; @clock midi` | MIDI clock from `mlsp`'s MIDI IN in the general panel (LS + RS, see [Using](../../docs/USING.md#the-general-panel)), 24 per quarter note; Start returns to 0, Stop halts, Continue resumes |
 | `; @reset` | a rising edge on In 1 sets `t` to 0 |
 
+- Any other `; @clock` line is an error. The program does not load, and the previous one keeps running.
 - With a clock, `beat` moves one beat per quarter note of the clock. Each pulse moves the time to the next pulse's position; between pulses it runs at the last interval's rate, never past the next pulse, so it halts when the clock stops.
 - `bpm` stays the program's tempo, so `t` is seconds at that tempo, not wall-clock seconds.
 - The status line shows the clock's measured tempo.

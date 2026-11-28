@@ -64,7 +64,7 @@ schedule 1, 0, -1
 | CV in | `cv N` on an `@pN` line, or `inch N` / 0.2 for volts. [CV in](#cv-in) |
 | CV out | `outch N`, 0.2 per volt with `0dbfs = 1`. [CV out](#cv-out) |
 | Gates and triggers | in: `trigger` on `k(inch(N))`; out: `outch N` with 1.0 (5 V) |
-| MIDI in | `massign`, `notnum`, `veloc`, `cpsmidi`; notes only, channel 1. [The orchestra](#the-orchestra) |
+| MIDI in | `massign`, `notnum`, `veloc`, `cpsmidi`, `ctrl7`, `pchbend`; channel messages, each on its own channel. [The orchestra](#the-orchestra) |
 | MIDI out | n/a: the module passes no MIDI from the orchestra to the host |
 | Clock and tempo | n/a: no clock from Synthor; patch one to an input. Score `t` sets score tempo |
 | Sample rate and block size | `sr` is the host's (48 kHz); `ksmps` is the orchestra's. [The orchestra](#the-orchestra) |
@@ -94,7 +94,7 @@ Ctrl-E runs the block around the cursor in the running orchestra. A block inside
 
 - `ksmps` is the orchestra's. Output is one k-cycle late.
 
-- MIDI comes from the device chosen in the general panel (LS + RS, see [Using](../../docs/USING.md#the-general-panel)). Notes arrive on channel 1. Csound starts `instr n` for MIDI channel `n` unless told otherwise, so an orchestra that ignores MIDI needs `massign 0, 0`. Once a note has arrived, the status panel counts them: `MIDI notes: 12`.
+- MIDI comes from the device chosen in the general panel (LS + RS, see [Using](../../docs/USING.md#the-general-panel)). Notes, controllers, pitch bend and aftertouch arrive on the channel they were sent on; the general panel's MIDI channel can limit them to one. Csound starts `instr n` for MIDI channel `n` unless told otherwise (`massign`), so an orchestra that ignores MIDI needs `massign 0, 0`. Once a note has arrived, the status panel counts them: `MIDI notes: 12`.
 
 ## Labels and ranges
 

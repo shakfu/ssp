@@ -9,17 +9,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <thread>
+#include "Check.h"
 
 namespace {
 
-int failures = 0;
-#define CHECK(cond)                                                \
-    do {                                                           \
-        if (!(cond)) {                                             \
-            std::printf("FAILED line %d: %s\n", __LINE__, #cond);  \
-            failures++;                                            \
-        }                                                          \
-    } while (0)
 
 struct Lib {
     void* h;

@@ -6,15 +6,8 @@
 #include <vector>
 
 #include "ssp/BaseProcessor.h"
+#include "../Check.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
 
 using juce::MidiMessage;
 

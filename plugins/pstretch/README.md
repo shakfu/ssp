@@ -80,6 +80,7 @@ The screen shows each deck's source, stretch and freeze state, and the clip it p
 | 5 | `A Gate` | a rising edge above 2 V is Grab in capture; otherwise it toggles Freeze |
 | 6-10 | `B In`, `B Pitch`, `B Stretch`, `B Mix`, `B Gate` | as 1-5, for deck B |
 | 11 | `A/B` | added to A/B; 5 V spans the range |
+| 12, 13 | `A Position`, `B Position` | added to each deck's Position, in file mode; 5 V spans the clip. A change reopens the clip once it holds 60 ms |
 
 | Out | Name | Carries |
 |-|-|-|

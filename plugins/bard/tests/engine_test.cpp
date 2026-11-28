@@ -16,23 +16,8 @@
 #include <vector>
 
 #include "BardEngine.h"
+#include "../../common/tests/EngineTest.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
-#define NEAR(a, b, tol)                                                                                     \
-    do {                                                                                                    \
-        double a_ = double(a), b_ = double(b);                                                              \
-        if (std::fabs(a_ - b_) > (tol)) {                                                                   \
-            std::fprintf(stderr, "%s:%d: NEAR(%s, %s): %g vs %g\n", __FILE__, __LINE__, #a, #b, a_, b_); \
-            failures++;                                                                                     \
-        }                                                                                                   \
-    } while (0)
 
 using namespace bard;
 using E = BardEngine;
@@ -41,22 +26,7 @@ static constexpr float SR = 48000.0f;
 static constexpr int BLOCK = 128;
 static constexpr float PI = 3.14159265f;
 
-static void put16(FILE* f, uint16_t v) { std::fwrite(&v, 2, 1, f); }
-static void put32(FILE* f, uint32_t v) { std::fwrite(&v, 4, 1, f); }
 
-static void writeWav(const std::string& path, float secs, std::function<float(int)> value, int rate = 48000) {
-    int frames = int(secs * float(rate));
-    FILE* f = std::fopen(path.c_str(), "wb");
-    std::fwrite("RIFF", 1, 4, f);
-    put32(f, uint32_t(36 + frames * 2));
-    std::fwrite("WAVEfmt ", 1, 8, f);
-    put32(f, 16), put16(f, 1), put16(f, 1), put32(f, uint32_t(rate)), put32(f, uint32_t(rate * 2)), put16(f, 2),
-        put16(f, 16);
-    std::fwrite("data", 1, 4, f);
-    put32(f, uint32_t(frames * 2));
-    for (int i = 0; i < frames; i++) put16(f, uint16_t(int16_t(std::lround(value(i) * 32767.0f))));
-    std::fclose(f);
-}
 
 static void writeText(const std::string& path, const std::string& text) {
     std::ofstream(path) << text;
@@ -77,16 +47,11 @@ static void settle() {
     std::this_thread::sleep_for(std::chrono::milliseconds(220));
 }
 
-struct Rig {
+struct Rig : Buffers<E::I_MAX, E::O_MAX> {
     E e;
-    std::vector<float> in[E::I_MAX], out[E::O_MAX];
-    const float* ip[E::I_MAX];
-    float* op[E::O_MAX];
     bool worker = true;  // run idle() between blocks, on this thread
 
-    explicit Rig(const std::string& root) {
-        for (int c = 0; c < E::I_MAX; c++) in[c].assign(BLOCK, 0.0f), ip[c] = in[c].data();
-        for (int c = 0; c < E::O_MAX; c++) out[c].assign(BLOCK, 0.0f), op[c] = out[c].data();
+    explicit Rig(const std::string& root) : Buffers(BLOCK) {
         e.prepare(SR, BLOCK);
         e.setRoot(root);
         e.controls(1).volume = 0.0f;
@@ -109,11 +74,6 @@ struct Rig {
     }
 };
 
-static double rms(const std::vector<float>& v, size_t from = 0) {
-    double a = 0.0;
-    for (size_t i = from; i < v.size(); i++) a += double(v[i]) * v[i];
-    return v.size() > from ? std::sqrt(a / double(v.size() - from)) : 0.0;
-}
 
 static int crossings(const std::vector<float>& v, size_t from) {
     int n = 0;
@@ -177,10 +137,10 @@ static std::string library(const std::string& dir, const char* name) {
     mkdir(root.c_str(), 0755);
     mkdir((root + "/0").c_str(), 0755);
     mkdir((root + "/1").c_str(), 0755);
-    writeWav(root + "/0/a.wav", 30.0f, sine(440.0f));
+    writeMonoWav(root + "/0/a.wav", 30 * 48000, sine(440.0f));
     writeText(root + "/0/a.txt", "0:00 start\n0:05\n0:10 - 0:12 a passage\n");
-    writeWav(root + "/0/b.wav", 20.0f, sine(330.0f));
-    writeWav(root + "/1/c.wav", 5.0f, sine(220.0f));
+    writeMonoWav(root + "/0/b.wav", 20 * 48000, sine(330.0f));
+    writeMonoWav(root + "/1/c.wav", 5 * 48000, sine(220.0f));
     return root;
 }
 
@@ -418,6 +378,53 @@ static void testThreads(const std::string& dir) {
     ui.join();
 }
 
+// moved(): Book, Mark and Volume plus their CV, and A/B plus its CV; NaN before a block
+static void testMoved(const std::string& dir) {
+    Rig r(dir);
+    CHECK(std::isnan(r.e.moved(0, E::M_BOOK)) && std::isnan(r.e.movedCrossfade()));
+    r.e.controls(0).book = 0.2f;
+    r.e.controls(0).volume = 1.0f;
+    r.e.setCrossfade(0.5f);
+    r.in[E::I_BOOK].assign(BLOCK, 0.1f);
+    r.in[E::I_VOLUME].assign(BLOCK, -0.4f);
+    r.in[E::I_XFADE].assign(BLOCK, 0.2f);
+    r.run(2.0f * BLOCK / SR);
+    NEAR(r.e.moved(0, E::M_BOOK), 0.3f, 1e-6);
+    NEAR(r.e.moved(0, E::M_VOLUME), 0.6f, 1e-6);
+    NEAR(r.e.movedCrossfade(), 0.7f, 1e-6);
+}
+
+// A Rate is V/oct on the deck's speed, within Rate's 0.5x..2.5x; A Play and A Back act as their buttons
+static void testRateCvAndTriggers(const std::string& dir) {
+    std::string root = library(dir, "ratecv");
+    writeText(root + "/bard.cfg", "resume=off\n");
+    Rig r(root);
+    r.e.controls(0).rate = 0.5f;  // 1x
+    r.in[E::I_RATE].assign(BLOCK, 0.2f);  // 1 V: 2x
+    r.run(1.0f);
+    NEAR(r.e.info(0).seconds, 2.0, 0.05);
+    NEAR(r.e.moved(0, E::M_RATE), 0.5f + 1.0f / (2.0f * 1.32192809f), 1e-5);
+    r.in[E::I_RATE].assign(BLOCK, 0.4f);  // 2 V: 4x, held at 2.5x
+    r.run(2.0f * BLOCK / SR);
+    NEAR(r.e.moved(0, E::M_RATE), 1.0f, 1e-5);
+    r.in[E::I_RATE].assign(BLOCK, 0.0f);
+
+    auto trigger = [&](int input) {
+        r.in[size_t(input)].assign(BLOCK, 1.0f);
+        r.run(2.0f * BLOCK / SR);
+        r.in[size_t(input)].assign(BLOCK, 0.0f);
+        r.run(0.1f);
+    };
+    trigger(E::I_PLAY);  // pause
+    CHECK(r.e.info(0).paused);
+    trigger(E::I_PLAY);
+    CHECK(!r.e.info(0).paused);
+    r.run(2.0f);
+    double before = r.e.info(0).seconds;
+    trigger(E::I_BACK);  // 15 s back, not before the start
+    CHECK(r.e.info(0).seconds < before - 1.0);
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) return 2;
     std::string dir = argv[1];
@@ -431,6 +438,8 @@ int main(int argc, char** argv) {
         testAutoMarksAndShelves(dir);
         testResumeAndConfig(dir);
         testDuck(dir);
+        testRateCvAndTriggers(dir);
+        testMoved(dir);
     }
     if (failures) std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures ? 1 : 0;

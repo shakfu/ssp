@@ -4,6 +4,10 @@ sfct follows [semantic versioning](https://semver.org). Until 1.0.0, a minor ver
 
 The version is set in `CMakeLists.txt` (`project(SFCT VERSION ...)`) and shown at the top right of the screen.
 
+## [Unreleased]
+
+- The Cut inputs fire above 2 V and must fall below 1 V before they fire again, as the other modules' trigger inputs do. They fired at each rise past 2.5 V, so a noisy gate could cut twice.
+
 ## [0.2.0] - 2026-10-24
 
 - `norns` mode has three tracks, six voices, as norns softcut has. Track 4 keeps its settings, is silent, and is skipped by TRK+; `4 loop` keeps four. A preset that plays track 4 in `norns` mode loses it.

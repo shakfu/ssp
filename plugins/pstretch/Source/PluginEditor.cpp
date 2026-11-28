@@ -47,8 +47,8 @@ void PluginEditor::drawStatus(Graphics& g, Rectangle<int> area) {
     for (int d = 0; d < PluginProcessor::DECKS; d++) {
         auto i = processor_.pstretch().info(d);
         auto& k = processor_.deck(d);
-        int source = std::clamp(int(std::lround(k.source.convertFrom0to1(k.source.getValue()))), 0, 2);
-        float factor = std::pow(64.0f, k.stretch.convertFrom0to1(k.stretch.getValue()));
+        int source = std::clamp(ssp::whole(k.source), 0, 2);
+        float factor = std::pow(64.0f, ssp::value(k.stretch));
         g.setColour(deckClr[d]);
         g.drawText(String(d == 0 ? "A " : "B ") + sources[source] + String::formatted("  %.1fx", factor) +
                        (i.frozen ? "  frozen" : ""),

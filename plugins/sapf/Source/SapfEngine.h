@@ -35,7 +35,6 @@ protected:
     bool runPart(const std::string& part, const std::string& before, const std::string& path,
                  std::string& result) override;
     bool dropAll(std::string& result) override;  // Ctrl-.: interrupts and stops
-    Specs declared(const std::string&) const override { return controls(); }
 
 private:
     std::string load() const;  // the render thread's share of real time, and the sound missed

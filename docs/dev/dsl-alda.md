@@ -97,7 +97,7 @@ The audio thread integrates a beat position per sample, at the current tempo.
 
 - Comment: `#`, as `CodeKeys::comment`. `ScriptEngine::parseSpecs` accepts `@pN` after `;` or `//` only (`ScriptEngine.cpp:59`); pass it the marker, as Bog needs too.
 
-- Controls: fixed, declared by the engine (`ScriptEngine::declare`, and `declared()` returns them after every compile), read once a block. Built 2026-10-17: Transpose (CV live, MIDI at note-on; `sent_` keeps each note's sent number, so its off matches), Tempo (free-running only), Velocity (0 sends no note-on: velocity 0 would read as note-off), Swing (16ths, MPC-style: the event position is a warp of the clock position, so clocked scores swing too), Mute 1-4.
+- Controls: fixed, declared by the engine (`ScriptEngine::declare`, which every compile keeps), read once a block. Built 2026-10-17: Transpose (CV live, MIDI at note-on; `sent_` keeps each note's sent number, so its off matches), Tempo (free-running only), Velocity (0 sends no note-on: velocity 0 would read as note-off), Swing (16ths, MPC-style: the event position is a warp of the clock position, so clocked scores swing too), Mute 1-4.
 
 - `status()`: score length, loop position in bars, tempo, parts and their channels.
 

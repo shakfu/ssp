@@ -67,5 +67,5 @@ def test_example(deps, tmp_path_factory, program):
     r = subprocess.run([exe, "example", program], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr[-2000:]
     peaks = [float(line.split()[2]) for line in r.stdout.splitlines() if line.startswith("peak")]
-    if "midi" not in program.name or "chuck" == "csound":  # chuck's midi.ck needs a MIDI device
+    if "midi" not in program.name:  # midi.ck needs a MIDI device
         assert max(peaks) > 1e-3, r.stdout

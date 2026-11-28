@@ -10,8 +10,6 @@ namespace bard {
 
 using ssp::engine::Station;
 
-static constexpr float CENTRE = 0.70710678f;
-static constexpr float GATE_ON = 0.4f, GATE_OFF = 0.2f;  // 2 V and 1 V
 static constexpr int64_t SETTLE_MS = 180;                // a selector change must hold this long
 static constexpr float SEL_HYST = 0.25f;                 // selector deadband, in steps
 static constexpr int64_t RESCAN_MS = 1000;               // retries an empty shelf
@@ -48,16 +46,6 @@ static int quantise(float x, int n, int cur, float hyst) {
     return cur;
 }
 
-// a Schmitt trigger over the block; true if it rose
-static bool rose(const float* x, int n, bool& high) {
-    bool up = false;
-    for (int i = 0; i < n; i++) {
-        if (!high && x[i] > GATE_ON) high = up = true;
-        else if (high && x[i] < GATE_OFF) high = false;
-    }
-    return up;
-}
-
 static std::string baseName(const std::string& path) {
     return path.substr(path.find_last_of('/') + 1);
 }
@@ -68,8 +56,6 @@ BardEngine::BardEngine() {
 
 BardEngine::~BardEngine() {
     for (int d = 0; d < DECKS; d++) {
-        delete sh_[d].next.load();
-        delete sh_[d].retired.load();
         delete au_[d].cue;
     }
 }
@@ -90,15 +76,7 @@ void BardEngine::prepare(float sampleRate, int maxBlock) {
 }
 
 void BardEngine::setRoute(Route r) {
-    if (r == route_) return;
-    route_ = r;
-    if (r != Route::Random) return;
-    for (auto& a : au_) {
-        rng_ = rng_ * 1664525u + 1013904223u;
-        float p = float(rng_ >> 8) * (1.0f / 16777216.0f);
-        a.panL = std::cos(p * 1.5707963f);
-        a.panR = std::sin(p * 1.5707963f);
-    }
+    mix_.setRoute(r);
 }
 
 void BardEngine::setRoot(const std::string& dir) {
@@ -139,10 +117,10 @@ BardEngine::Info BardEngine::info(int d) const {
 void BardEngine::adopt(int d) {
     auto& a = au_[d];
     auto& s = sh_[d];
-    if (s.retired.load(std::memory_order_acquire) != nullptr) return;
-    Cue* next = s.next.exchange(nullptr, std::memory_order_acq_rel);
+    if (s.cue.busy()) return;
+    Cue* next = s.cue.take();
     if (next == nullptr) return;
-    s.retired.store(a.cue, std::memory_order_release);
+    s.cue.retire(a.cue);
     a.cue = next;
     a.pos = next->start;
     a.ratio = next->rate / sr_;
@@ -165,15 +143,25 @@ bool BardEngine::pull(int d, float& out) {
     return true;
 }
 
+// Rate's speed: unity at the centre, 0.5x at 0, 2.5x at 1, exponential each side; and back
+static float rateSpeed(float x) {
+    return x <= 0.5f ? std::exp2((x - 0.5f) * 2.0f) : std::exp2((x - 0.5f) * 2.0f * 1.32192809f);
+}
+static float rateKnob(float r) {
+    float o = std::log2(r);
+    return o <= 0.0f ? 0.5f + o * 0.5f : 0.5f + o / (2.0f * 1.32192809f);
+}
+
 // Rate chain, voice colour and room, recomputed when their controls move.
-void BardEngine::updateFx(int d) {
+void BardEngine::updateFx(int d, float octaves) {
     auto& a = au_[d];
     auto& c = ctl_[d];
-    if (c.rate != a.rate || c.keep != a.keep) {
-        a.rate = c.rate;
+    // Rate's CV multiplies the knob's speed, within the knob's 0.5x..2.5x
+    float r = std::clamp(rateSpeed(c.rate) * std::exp2(octaves), 0.5f, 2.5f);
+    moved_.set(d * M_PER_DECK + M_RATE, rateKnob(r));
+    if (r != a.rate || c.keep != a.keep) {
+        a.rate = r;
         a.keep = c.keep;
-        // unity at the centre, 0.5x at 0, 2.5x at 1: exponential each side
-        float r = c.rate <= 0.5f ? std::exp2((c.rate - 0.5f) * 2.0f) : std::exp2((c.rate - 0.5f) * 2.0f * 1.32192809f);
         float k = std::clamp(c.keep, 0.0f, 1.0f);
         // resample by r^(1-keep), time-scale by r^-keep: speed x r, pitch x r^(1-keep)
         a.resK = k < 0.001f ? r : std::pow(r, 1.0f - k);
@@ -260,14 +248,18 @@ void BardEngine::process(const float* const* in, float* const* out, int n) {
         // what the worker acts on
         s.bookX.store(c.book + cv[I_BOOK][n - 1], std::memory_order_relaxed);
         s.markX.store(c.mark + cv[I_MARK][n - 1], std::memory_order_relaxed);
+        moved_.set(d * M_PER_DECK + M_BOOK, c.book + cv[I_BOOK][n - 1]);
+        moved_.set(d * M_PER_DECK + M_MARK, c.mark + cv[I_MARK][n - 1]);
+        moved_.set(d * M_PER_DECK + M_VOLUME, c.volume + cv[I_VOLUME][n - 1]);
         s.shelfX.store(c.shelf, std::memory_order_relaxed);
         s.position.store(c.position, std::memory_order_relaxed);
         s.seq.store(int(c.seq), std::memory_order_relaxed);
         s.loop.store(int(c.loop), std::memory_order_relaxed);
         s.reroll.store(c.reroll, std::memory_order_relaxed);
-        if (c.play && !a.playHigh) s.plays.fetch_add(1, std::memory_order_relaxed);
-        if (c.back && !a.backHigh) s.backs.fetch_add(1, std::memory_order_relaxed);
-        bool gate = rose(cv[I_GATE], n, a.gateHigh);
+        bool playIn = a.playIn.rose(in[I_PLAY + d], n), backIn = a.backIn.rose(in[I_BACK + d], n);
+        if ((c.play && !a.playHigh) || playIn) s.plays.fetch_add(1, std::memory_order_relaxed);
+        if ((c.back && !a.backHigh) || backIn) s.backs.fetch_add(1, std::memory_order_relaxed);
+        bool gate = a.gate.rose(cv[I_GATE], n);
         if ((c.next && !a.nextHigh) || gate) s.nexts.fetch_add(1, std::memory_order_relaxed);
         a.playHigh = c.play;
         a.backHigh = c.back;
@@ -277,7 +269,7 @@ void BardEngine::process(const float* const* in, float* const* out, int n) {
         a.gates = gates;
 
         adopt(d);
-        updateFx(d);
+        updateFx(d, in[I_RATE + d][n - 1] / ssp::engine::CV_PER_VOLT);
         render(d, mono_[d].data(), n);
         s.pos.store(a.pos, std::memory_order_relaxed);
     }
@@ -298,13 +290,8 @@ void BardEngine::process(const float* const* in, float* const* out, int n) {
     }
 
     float x = std::clamp(xfade_ + in[I_XFADE][n - 1], 0.0f, 1.0f);
-    float gA = x <= 0.5f ? 1.0f : 2.0f * (1.0f - x), gB = x >= 0.5f ? 1.0f : 2.0f * x;
-    float pLa, pRa, pLb, pRb;
-    switch (route_) {
-        case Route::Split: pLa = 1.0f, pRa = 0.0f, pLb = 0.0f, pRb = 1.0f; break;
-        case Route::Random: pLa = au_[0].panL, pRa = au_[0].panR, pLb = au_[1].panL, pRb = au_[1].panR; break;
-        default: pLa = pRa = pLb = pRb = CENTRE;
-    }
+    moved_.set(M_XFADE, x);
+    mix_.setCrossfade(x);
     auto& A = au_[0];
     auto& B = au_[1];
     float va = std::clamp(ctl_[0].volume + in[I_VOLUME][n - 1], 0.0f, 1.0f) * A.duckGain;
@@ -314,8 +301,7 @@ void BardEngine::process(const float* const* in, float* const* out, int n) {
         float a = mono_[0][size_t(i)] * va, b = mono_[1][size_t(i)] * vb;
         out[O_A][i] = a;
         out[O_B][i] = b;
-        out[O_L][i] = ssp::engine::softLimit(a * gA * pLa + b * gB * pLb);
-        out[O_R][i] = ssp::engine::softLimit(a * gA * pRa + b * gB * pRb);
+        mix_.mix(a, b, out[O_L][i], out[O_R][i]);
         out[O_ENV_A][i] = envA;
         out[O_ENV_B][i] = envB;
         out[O_GATE_A][i] = A.gateOut > 0 ? 1.0f : 0.0f;
@@ -340,7 +326,7 @@ void BardEngine::idle() {
         loadLibrary();
     }
     for (int d = 0; d < DECKS; d++) {
-        delete sh_[d].retired.exchange(nullptr, std::memory_order_acq_rel);
+        sh_[d].cue.reap();
         work(d, now);
     }
     saveResume(now);
@@ -370,7 +356,7 @@ void BardEngine::publish(int d, Cue* cue) {
     auto& w = wk_[d];
     cue->gen = ++w.gen;
     w.cueStart = cue->start;
-    delete sh_[d].next.exchange(cue, std::memory_order_acq_rel);  // one the audio thread has not taken
+    sh_[d].cue.publish(cue);
     w.live = cue;
 }
 

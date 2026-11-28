@@ -4,6 +4,12 @@ pstretch follows [semantic versioning](https://semver.org). Until 1.0.0, a minor
 
 The version is set in `CMakeLists.txt` (`project(PSTRETCH VERSION ...)`) and shown at the top right of the screen.
 
+## [Unreleased]
+
+- In 12 `A Position` and In 13 `B Position` add to each deck's Position in file mode, with an orange mark; appended after A/B so that presets keep their jacks. A Position change now settles when it stays within a step for 60 ms; it had to stay exactly equal, which a CV never does.
+
+- Stretch, Pitch, Mix and A/B show an orange mark where their CV moves them, and the moved value; Stretch, Diffuse and Tone also show the modulation while it targets them. See [Using](../../docs/USING.md#buttons).
+
 ## [0.1.1] - 2026-10-08
 
 The mix page (A/B, Route, Window) could not be reached: the editor stacked every page as a row, and the screen holds six. It now scrolls. A long Up or Down jumps between decks, a long Right to the mix page and a long Left back.

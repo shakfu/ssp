@@ -45,7 +45,7 @@ public:
     void prepare(float sampleRate, int maxBlock) override;
     void process(const float* const* in, float* const* out, int n) override;
     // Any thread but audio, such as MIDI's: velocity 1..127 starts a note, 0 ends it.
-    void note(int note, int velocity);
+    void midiNote(int note, int velocity) override;
     // UI thread: MIDI activity, once a note has arrived
     std::string status() const override;
 
@@ -64,7 +64,6 @@ protected:
     bool compile(const std::string& text, const std::string& path, std::string& error) override;
     // Unused: compile() takes the built-in def's bytes from ScsyBuiltin.h when `path` is empty.
     const char* builtin() const override { return ""; }
-    Specs declared(const std::string&) const override { return specs_; }
     bool readProgram(const std::string& path, std::string& bytes) const override;
 
 private:
@@ -89,7 +88,6 @@ private:
     float rate_ = 0.0f;
     std::string openError_;
     bool pumping_ = false;  // in prepare(): no audio thread runs the engine
-    Specs specs_;           // the last program compiled; compile() and declared() share a thread
 };
 
 }  // namespace scsy

@@ -263,7 +263,7 @@ void ChuckEngine::idle() {
     ScriptEngine::idle();
 }
 
-void ChuckEngine::midi(int note, int velocity) {
+void ChuckEngine::midiNote(int note, int velocity) {
     std::lock_guard<std::mutex> lock(globalsLock_);
     Chuck_Globals_Manager* g = vm_ != nullptr ? vm_->globals() : nullptr;
     if (g == nullptr) return;

@@ -8,31 +8,19 @@
 #include <vector>
 
 #include "GlitchEngine.h"
+#include "../../common/tests/EngineTest.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
 
 using namespace glitch;
 
 static constexpr int BLOCK = 128;
-static constexpr int NIN = GlitchEngine::DECKS * GlitchEngine::I_PER_DECK;
+static constexpr int NIN = GlitchEngine::I_MAX;
 
-struct Rig {
+struct Rig : Buffers<NIN, GlitchEngine::O_MAX> {
     GlitchEngine e;
-    std::vector<float> in[NIN], out[GlitchEngine::O_MAX];
-    const float* ip[NIN];
-    float* op[GlitchEngine::O_MAX];
     float sr;
 
-    explicit Rig(float rate = 48000.0f) : sr(rate) {
-        for (int c = 0; c < NIN; c++) in[c].assign(BLOCK, 0.0f), ip[c] = in[c].data();
-        for (int c = 0; c < GlitchEngine::O_MAX; c++) out[c].assign(BLOCK, 0.0f), op[c] = out[c].data();
+    explicit Rig(float rate = 48000.0f) : Buffers(BLOCK), sr(rate) {
         e.prepare(sr, BLOCK);
     }
     void cv(int deck, int input, float v) {
@@ -149,6 +137,56 @@ static void testThreads() {
     ui.join();
 }
 
+// moved(): P1, P2 and Pitch plus their CV, clamped; NaN before a block
+static void testMoved() {
+    Rig r;
+    CHECK(std::isnan(r.e.moved(0, GlitchEngine::M_P1)));
+    r.e.controls(0).p1 = 0.5f;
+    r.e.controls(0).p2 = 0.9f;
+    r.e.controls(0).pitch = 0.5f;
+    r.cv(0, GlitchEngine::I_P1, 0.2f);
+    r.cv(0, GlitchEngine::I_P2, 0.4f);     // past the top: held at 1
+    r.cv(0, GlitchEngine::I_PITCH, 0.2f);  // 1 V: a quarter of the 4-octave range
+    r.run(2.0f * BLOCK / 48000.0f, 0);
+    NEAR(r.e.moved(0, GlitchEngine::M_P1), 0.7f, 1e-6);
+    NEAR(r.e.moved(0, GlitchEngine::M_P2), 1.0f, 1e-6);
+    NEAR(r.e.moved(0, GlitchEngine::M_PITCH), 0.75f, 1e-6);
+}
+
+// A/B adds to the crossfade, A Level to deck A's level; A Regen refills the buffer, as the button does
+static void testXfadeLevelAndRegenCv() {
+    Rig r;
+    r.e.setCrossfade(0.5f);
+    r.e.controls(0).level = 0.5f;
+    r.in[GlitchEngine::I_XFADE].assign(BLOCK, -0.3f);
+    r.in[GlitchEngine::I_LEVEL].assign(BLOCK, 0.6f);  // past the top: held at 1
+    r.run(2.0f * BLOCK / 48000.0f, 0);
+    NEAR(r.e.movedCrossfade(), 0.2f, 1e-6);
+    NEAR(r.e.moved(0, GlitchEngine::M_LEVEL), 1.1f, 1e-6);  // the mark's value; the knob clamps it
+
+    // silent level, then the CV alone opens deck A
+    r.e.controls(0).level = 0.0f;
+    r.in[GlitchEngine::I_LEVEL].assign(BLOCK, 0.0f);
+    auto quiet = r.run(0.2f, GlitchEngine::O_A);
+    double q = 0;
+    for (float v : quiet) q = std::max(q, double(std::fabs(v)));
+    CHECK(q == 0.0);
+    r.in[GlitchEngine::I_LEVEL].assign(BLOCK, 1.0f);
+    auto loud = r.run(0.2f, GlitchEngine::O_A);
+    double l = 0;
+    for (float v : loud) l = std::max(l, double(std::fabs(v)));
+    CHECK(l > 0.01);
+
+    // A Regen refills deck A's buffer, as testRegen's button does: the output parts from an untouched twin
+    Rig a, b;
+    a.run(0.1f, 0);
+    b.run(0.1f, 0);
+    b.in[GlitchEngine::I_REGEN].assign(BLOCK, 1.0f);
+    b.run(0.1f, 0);
+    a.run(0.1f, 0);
+    CHECK(a.run(0.5f, GlitchEngine::O_A) != b.run(0.5f, GlitchEngine::O_A));
+}
+
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "threads") == 0) {
         testThreads();
@@ -157,6 +195,8 @@ int main(int argc, char** argv) {
         testOutputsAndRoute();
         testPitchCv();
         testRegen();
+        testMoved();
+        testXfadeLevelAndRegenCv();
     }
     if (failures) std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures ? 1 : 0;

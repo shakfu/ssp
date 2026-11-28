@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <string>
 
 namespace ssp::engine {
 
@@ -26,6 +27,10 @@ public:
     static constexpr int MIDI_PPQN = 24;
     // rising and falling thresholds of the reset and clock inputs, as teletype's: 2.21 V and 0.8 V at 0.2 a volt
     static constexpr float TRIG_HIGH = 2.21f * 0.2f, TRIG_LOW = 0.8f * 0.2f;
+
+    // A script's `@clock` line, the words after it: none (INPUT, 4 a quarter), N (INPUT, N a quarter, 1-96)
+    // or midi. False with `error` set for anything else.
+    static bool parse(const std::string& args, Source& source, int& ppqn, std::string& error);
 
     // MIDI input thread: a clock tick at `seconds`, and the transport. Used while the source is MIDI.
     void midiClock(double seconds);

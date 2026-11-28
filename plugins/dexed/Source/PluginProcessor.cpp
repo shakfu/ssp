@@ -3,13 +3,8 @@
 #include "PluginEditor.h"
 #include "ssp/EditorHost.h"
 
-static float value(const RangedAudioParameter& p) {
-    return p.convertFrom0to1(p.getValue());
-}
-
-static int intValue(const RangedAudioParameter& p) {
-    return roundToInt(value(p));
-}
+using ssp::value;
+using ssp::whole;
 
 static String opId(int op) {
     return "op" + String(op + 1);
@@ -32,6 +27,9 @@ PluginProcessor::PluginProcessor()
       mono_(*vts().getParameter("mono")),
       engineType_(*vts().getParameter("engine")) {
     for (int op = 0; op < 6; op++) opLevel_[op] = vts().getParameter(opId(op));
+    // Cutoff and Resonance show where their CV moves them
+    static_cast<ssp::ModulatedFloatParameter&>(cutoff_).movedBy([this] { return dexed().moved(dexed::DexedEngine::M_CUTOFF); });
+    static_cast<ssp::ModulatedFloatParameter&>(resonance_).movedBy([this] { return dexed().moved(dexed::DexedEngine::M_RESONANCE); });
     init();
     noteInput(true);
 }
@@ -45,8 +43,8 @@ AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLa
     whole("voices", "Voices", 1, dexed::DexedEngine::MAX_VOICES, dexed::DexedEngine::MAX_VOICES);
     params.add(std::make_unique<ssp::BaseFloatParameter>("level", "Level", 0.0f, 2.0f, 1.0f));
     whole("transpose", "Transpose", -24, 24, 0);
-    params.add(std::make_unique<ssp::BaseFloatParameter>("cutoff", "Cutoff", 0.0f, 1.0f, 1.0f));
-    params.add(std::make_unique<ssp::BaseFloatParameter>("resonance", "Resonance", 0.0f, 1.0f, 0.0f));
+    params.add(std::make_unique<ssp::ModulatedFloatParameter>("cutoff", "Cutoff", 0.0f, 1.0f, 1.0f));
+    params.add(std::make_unique<ssp::ModulatedFloatParameter>("resonance", "Resonance", 0.0f, 1.0f, 0.0f));
     StringArray algorithms{ "voice" };
     for (int a = 1; a <= 32; a++) algorithms.add(String(a));
     params.add(std::make_unique<ssp::BaseChoiceParameter>("algorithm", "Algorithm", algorithms, 0));
@@ -65,7 +63,7 @@ AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLa
 // one mono bus per jack, in the engine's I_ and O_ order
 PluginProcessor::BusesProperties PluginProcessor::getBusesProperties() {
     BusesProperties props;
-    for (auto* name : { "Cutoff CV", "Mod CV" }) props.addBus(true, name, AudioChannelSet::mono());
+    for (auto* name : { "Cutoff CV", "Mod CV", "Resonance CV" }) props.addBus(true, name, AudioChannelSet::mono());
     for (auto* name : { "Out L", "Out R" }) props.addBus(false, name, AudioChannelSet::mono());
     return props;
 }
@@ -73,21 +71,21 @@ PluginProcessor::BusesProperties PluginProcessor::getBusesProperties() {
 // audio thread, before each Engine::process: parameters to the engine
 void PluginProcessor::control(const float* const*, int) {
     auto& s = dexed().settings;
-    s.voice = intValue(voice_) - 1;
-    s.voices = intValue(voices_);
+    s.voice = whole(voice_) - 1;
+    s.voices = whole(voices_);
     s.level = value(level_);
-    s.transpose = intValue(transpose_);
+    s.transpose = whole(transpose_);
     s.cutoff = value(cutoff_);
     s.resonance = value(resonance_);
-    s.algorithm = intValue(algorithm_);
-    s.feedback = intValue(feedback_);
-    for (int op = 0; op < 6; op++) s.opLevel[op] = intValue(*opLevel_[op]);
-    s.lfoRate = intValue(lfoRate_);
-    s.lfoDepth = intValue(lfoDepth_);
-    s.bendRange = intValue(bendRange_);
-    s.portamento = intValue(portamento_);
+    s.algorithm = whole(algorithm_);
+    s.feedback = whole(feedback_);
+    for (int op = 0; op < 6; op++) s.opLevel[op] = whole(*opLevel_[op]);
+    s.lfoRate = whole(lfoRate_);
+    s.lfoDepth = whole(lfoDepth_);
+    s.bendRange = whole(bendRange_);
+    s.portamento = whole(portamento_);
     s.mono = mono_.getValue() > 0.5f;
-    s.engine = intValue(engineType_);
+    s.engine = whole(engineType_);
 }
 
 // MIDI input thread. A program change selects the voice through its parameter, so the screen and
@@ -95,7 +93,7 @@ void PluginProcessor::control(const float* const*, int) {
 void PluginProcessor::midiMessageInput(const MidiMessage& m) {
     if (m.isProgramChange()) {
         int v = dexed::programVoice(m.getProgramChangeNumber());
-        if (v >= 0) voice_.setValueNotifyingHost(voice_.convertTo0to1(float(v + 1)));
+        if (v >= 0) ssp::setParam(voice_, float(v + 1));
         return;
     }
     const uint8* d = m.getRawData();
@@ -105,12 +103,12 @@ void PluginProcessor::midiMessageInput(const MidiMessage& m) {
 }
 
 int PluginProcessor::voice() const {
-    return jlimit(0, dexed::Cartridge::VOICES - 1, intValue(voice_) - 1);
+    return jlimit(0, dexed::Cartridge::VOICES - 1, whole(voice_) - 1);
 }
 
 void PluginProcessor::stepVoice(int dir) {
     int v = (voice() + dir + dexed::Cartridge::VOICES) % dexed::Cartridge::VOICES;
-    voice_.setValueNotifyingHost(voice_.convertTo0to1(float(v + 1)));
+    ssp::setParam(voice_, float(v + 1));
 }
 
 String PluginProcessor::voiceName(int v) const {

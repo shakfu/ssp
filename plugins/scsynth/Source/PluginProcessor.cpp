@@ -14,10 +14,6 @@ PluginProcessor::PluginProcessor()
     noteInput(true);
 }
 
-void PluginProcessor::midiNoteInput(unsigned note, unsigned velocity) {
-    static_cast<scsy::ScsynthEngine&>(script()).note(int(note & 0x7F), int(velocity & 0x7F));
-}
-
 AudioProcessor* JUCE_CALLTYPE createPluginFilter() {
     return new PluginProcessor();
 }

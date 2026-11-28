@@ -12,7 +12,7 @@
 | `Dsp.h` | `softLimit` (DaisySP's) and a biquad section with infrasonic's coefficients | radio, edrums, pstretch, bard, glitch |
 | `Station.*`, `Stream.h` | WAV and `.raw` probing, folder scans in name order, a looping mono reader; a ring the worker fills and the audio thread drains | radio, pstretch, bard |
 | `ReloadGate.h` | lock-free handoff of an instance between the worker and audio threads | csound, chuck, faust, pstretch, dexed, fsyn |
-| `ScriptEngine.*` | program loading, built-in fallback, controls `p1`..`p16` with the program's `@pN` labels and ranges (or the compiler's, through `declared()`), error text | csound, chuck, faust, scsynth, alda |
+| `ScriptEngine.*` | program loading, built-in fallback, controls `p1`..`p16` with the program's `@pN` labels and ranges (or the compiler's, through `compiled()`), error text | csound, chuck, faust, scsynth, alda |
 | `ScriptProcessor.*` | eight in, eight out, `p1`..`p16`, the program path in the preset; editors that show only declared controls, rebuilt in `onSSPTimer` after a load | csound, chuck, faust, scsynth, alda |
 
 `FaustArch.h`, `FaustEngine.h` and `FaustProcessor.*` host a compiled Faust kernel, used by `chorus`. `faust` is a `ScriptEngine` over libfaust's LLVM JIT. See [faust.md](faust.md).

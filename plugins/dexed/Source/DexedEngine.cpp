@@ -50,7 +50,7 @@ void DexedEngine::prepare(float sampleRate, int) {
     synth_->setATController(99, PITCH, 0);
     std::memset(held_, 0, sizeof held_);
     fifoPos_ = CHUNK;
-    cutoffPlayed_ = -1.0f;
+    cutoffPlayed_ = resonancePlayed_ = -1.0f;
     wheelPlayed_ = -1;
     seenVoice_ = -1;  // reload the voice into the new synth
     force_ = true;
@@ -120,7 +120,7 @@ void DexedEngine::handle(const Event& e) {
 }
 
 // Settings changed since the last block reach the synth here; a voice or cartridge change reloads.
-void DexedEngine::apply(float cvCutoff) {
+void DexedEngine::apply(float cvCutoff, float cvResonance) {
     auto& s = *synth_;
     const Settings& n = settings;
     Settings& a = applied_;
@@ -145,7 +145,11 @@ void DexedEngine::apply(float cvCutoff) {
     float cutoff = std::clamp(n.cutoff + cvCutoff, 0.0f, 1.0f);
     if (f || cutoff != cutoffPlayed_) s.setFilterCutoff(cutoff);
     cutoffPlayed_ = cutoff;
-    if (f || n.resonance != a.resonance) s.setFilterResonance(std::clamp(n.resonance, 0.0f, 1.0f));
+    float resonance = std::clamp(n.resonance + cvResonance, 0.0f, 1.0f);
+    if (f || resonance != resonancePlayed_) s.setFilterResonance(resonance);
+    resonancePlayed_ = resonance;
+    moved_.set(M_CUTOFF, cutoff);
+    moved_.set(M_RESONANCE, resonance);
     if (f || n.bendRange != a.bendRange) s.setPitchbendRange(uint8_t(std::clamp(n.bendRange, 0, 12)));
     if (f || n.portamento != a.portamento) s.setPortamento(0, 0, uint8_t(std::clamp(n.portamento, 0, 99)));
 
@@ -181,7 +185,7 @@ void DexedEngine::applyWheel(float cvMod) {
 }
 
 void DexedEngine::process(const float* const* in, float* const* out, int n) {
-    apply(in ? in[I_CUTOFF][0] : 0.0f);
+    apply(in ? in[I_CUTOFF][0] : 0.0f, in ? in[I_RESONANCE][0] : 0.0f);
     Event e;
     while (events_.try_dequeue(e)) handle(e);
     applyWheel(in ? in[I_MOD][0] : 0.0f);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "engine/EngineProcessor.h"
@@ -30,9 +31,10 @@ struct ParamPage {
 class EngineEditor : public ssp::BaseViewEditor {
 public:
     // buttons: parameters for buttons 1-8 (null for none). Button 5 is Load, so its entry is ignored;
-    // button 7 is Cancel while the browser is open.
+    // button 7 is Cancel while the browser is open. browseDir: where the browser opens; none ({}) for a
+    // plugin that loads no files, which then has no Load.
     EngineEditor(EngineProcessor& p, std::vector<ParamPage> pages,
-                 std::vector<juce::RangedAudioParameter*> buttons, const juce::String& browseDir);
+                 std::vector<juce::RangedAudioParameter*> buttons, const std::optional<juce::String>& browseDir);
 
     // Replaces the parameter pages, back at the first.
     void setPages(std::vector<ParamPage> pages);
@@ -75,6 +77,7 @@ private:
     std::shared_ptr<PageView> main_;
     std::shared_ptr<ssp::FileBrowser> browser_;
     ssp::ValueButton loadBtn_, cancelBtn_;
+    const bool canLoad_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(EngineEditor)
 };

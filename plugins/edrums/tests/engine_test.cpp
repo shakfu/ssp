@@ -9,15 +9,8 @@
 #include <vector>
 
 #include "EdrumsEngine.h"
+#include "../../common/tests/Check.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
 
 using namespace edrums;
 using E = EdrumsEngine;
@@ -62,7 +55,7 @@ static void testPattern() {
 
 struct Rig {
     E e;
-    std::vector<float> clock, rst, out[E::O_MAX];
+    std::vector<float> clock, rst, trig[E::DRUMS], out[E::O_MAX];
     const float* ip[E::I_MAX];
     float* op[E::O_MAX];
     float sr;
@@ -70,6 +63,7 @@ struct Rig {
     explicit Rig(float rate = 48000.0f) : clock(BLOCK, 0.0f), rst(BLOCK, 0.0f), sr(rate) {
         ip[E::I_CLOCK] = clock.data();
         ip[E::I_RESET] = rst.data();
+        for (int d = 0; d < E::DRUMS; d++) trig[d].assign(BLOCK, 0.0f), ip[E::I_TRIG + d] = trig[d].data();
         for (int c = 0; c < E::O_MAX; c++) out[c].assign(BLOCK, 0.0f), op[c] = out[c].data();
         for (int d = 0; d < E::DRUMS; d++) e.controls(d).hits = 0;
         e.prepare(sr, BLOCK);
@@ -370,6 +364,24 @@ static void testThreads() {
     ui.join();
 }
 
+
+// Trig 2 fires drum 2 at once, without a clock, as its trig button does; the other drums stay silent
+static void testTriggerInputs() {
+    Rig r;
+    CHECK(silent(r.block(E::O_TRIG_2)));
+    std::fill(r.trig[1].begin(), r.trig[1].begin() + 32, 1.0f);
+    auto t2 = r.block(E::O_TRIG_2);
+    CHECK(!silent(t2) && t2[0] > 0.5f);
+    std::fill(r.trig[1].begin(), r.trig[1].end(), 0.0f);
+    CHECK(!silent(r.block(E::O_2)));   // the voice sounds
+    CHECK(silent(r.block(E::O_TRIG_1)) && silent(r.block(E::O_1)));
+    // held high: one hit, not one a block
+    std::fill(r.trig[1].begin(), r.trig[1].end(), 1.0f);
+    r.block(E::O_TRIG_2);
+    for (int i = 0; i < 20; i++) r.block(E::O_TRIG_2);
+    CHECK(silent(r.block(E::O_TRIG_2)));
+}
+
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "threads") == 0) {
         testThreads();
@@ -382,6 +394,7 @@ int main(int argc, char** argv) {
         testMultiplyDivide();
         testTriggers();
         testSwing();
+        testTriggerInputs();
     }
     if (failures) std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures ? 1 : 0;

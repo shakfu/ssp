@@ -16,36 +16,19 @@
 #include <dirent.h>
 
 #include "ScsynthEngine.h"
+#include "../../common/tests/EngineTest.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
-#define NEAR(a, b, tol) CHECK(std::fabs(double(a) - double(b)) <= (tol))
 
 using scsy::ScsynthEngine;
 static constexpr int CH = ScsynthEngine::CHANNELS;
 static constexpr int BLOCK = 128;
 static std::string defs, scratch;
 
-struct Rig {
+struct Rig : Buffers<CH> {
     ScsynthEngine e;
     float sr;
-    std::vector<float> in[CH], out[CH];
-    const float* ip[CH];
-    float* op[CH];
 
-    Rig(const std::string& ugens, float rate = 48000.0f): e(ugens), sr(rate) {
-        for (int c = 0; c < CH; c++) {
-            in[c].assign(BLOCK, 0.0f);
-            out[c].assign(BLOCK, 0.0f);
-            ip[c] = in[c].data();
-            op[c] = out[c].data();
-        }
+    Rig(const std::string& ugens, float rate = 48000.0f) : Buffers(BLOCK), e(ugens), sr(rate) {
         e.prepare(sr, BLOCK);  // no audio thread yet: the built-in loads by pumping
         defaults();
     }
@@ -121,7 +104,7 @@ static int example(const std::string& ugens, const std::string& path) {
     std::string error = r.load(path);
     if (!error.empty()) std::fprintf(stderr, "%s: %s\n", path.c_str(), error.c_str());
     CHECK(error.empty());
-    r.e.note(60, 100);  // a voice def sounds only with a note; others ignore it
+    r.e.midiNote(60, 100);  // a voice def sounds only with a note; others ignore it
     auto x = r.run(100);
     bool finite = true;
     for (float v : x) finite = finite && std::isfinite(v);
@@ -139,16 +122,6 @@ static constexpr bool COUNT_THREADS = !__has_feature(thread_sanitizer);
 #else
 static constexpr bool COUNT_THREADS = true;
 #endif
-
-static int threadCount() {
-    int n = 0;
-    if (DIR* d = opendir("/proc/self/task")) {
-        while (dirent* e = readdir(d))
-            if (e->d_name[0] != '.') n++;
-        closedir(d);
-    }
-    return n;
-}
 
 int main(int argc, char** argv) {
     if (argc == 4 && std::string(argv[1]) == "example") return example(argv[2], argv[3]);
@@ -350,30 +323,30 @@ int main(int argc, char** argv) {
             return r.run(1, c).back();
         };
         NEAR(voices(0), 0.0, 1e-6);  // no synth until a note
-        r.e.note(69, 127);
+        r.e.midiNote(69, 127);
         NEAR(voices(0), 1.0, 1e-4);   // velocity 127 is 1
         NEAR(voices(1), 0.44, 1e-4);  // A4 is 440 Hz
-        r.e.note(72, 64);
+        r.e.midiNote(72, 64);
         NEAR(voices(0), 1.0 + 64.0 / 127.0, 1e-4);
-        r.e.note(69, 0);
+        r.e.midiNote(69, 0);
         r.run(40);  // the 10 ms release, then the synth frees itself
         NEAR(voices(0), 64.0 / 127.0, 1e-4);
         NEAR(voices(1), 0.440 * std::pow(2.0, 3.0 / 12.0), 1e-4);  // C5 alone
-        r.e.note(72, 0);
+        r.e.midiNote(72, 0);
         r.run(40);
         NEAR(voices(0), 0.0, 1e-6);
 
-        for (int n = 40; n < 60; n++) r.e.note(n, 127);  // 20 held: the first 4 are released
+        for (int n = 40; n < 60; n++) r.e.midiNote(n, 127);  // 20 held: the first 4 are released
         r.run(40);
         NEAR(voices(0), double(scsy::ScWorld::VOICES), 1e-3);
         CHECK(r.e.status() == "MIDI notes: 22, held: " + std::to_string(scsy::ScWorld::VOICES));  // 2 + 20
         r.e.setParam(0, r.e.spec(0).unmap(0.5f));  // level drives every voice
         NEAR(voices(0), 0.5 * scsy::ScWorld::VOICES, 1e-3);
-        for (int n = 40; n < 60; n++) r.e.note(n, 0);
+        for (int n = 40; n < 60; n++) r.e.midiNote(n, 0);
         r.run(40);
         NEAR(voices(0), 0.0, 1e-6);
 
-        r.e.note(60, 127);
+        r.e.midiNote(60, 127);
         NEAR(voices(1), 0.440 * std::pow(2.0, -9.0 / 12.0), 1e-4);
         CHECK(r.load(defs + "/thru.scsyndef").empty());  // another def frees the voices
         std::fill(r.in[1].begin(), r.in[1].end(), 0.0f);
@@ -387,7 +360,7 @@ int main(int argc, char** argv) {
         std::string path = copyDef("sine");
         write(scratch + "/sine.txt", "// @p1 amp\n");
         CHECK(r.load(path).empty());
-        r.e.note(57, 100);  // A3, 220 Hz
+        r.e.midiNote(57, 100);  // A3, 220 Hz
         r.run(2);
         HZ(r.run(100), 220.0);
     }
@@ -395,7 +368,7 @@ int main(int argc, char** argv) {
         std::atomic<bool> stop{ false };
         std::thread midi([&] {
             for (int k = 0; !stop; k++) {
-                r.e.note(48 + k % 24, k % 3 ? 100 : 0);
+                r.e.midiNote(48 + k % 24, k % 3 ? 100 : 0);
                 std::this_thread::sleep_for(std::chrono::microseconds(300));
             }
         });
@@ -404,7 +377,7 @@ int main(int argc, char** argv) {
         CHECK(r.load(defs + "/voice.scsyndef").empty());
         stop = true;
         midi.join();
-        for (int n = 0; n < 128; n++) r.e.note(n, 0);
+        for (int n = 0; n < 128; n++) r.e.midiNote(n, 0);
         r.run(40);
     }
     {  // a new rate reopens the World and reloads the program, with no audio thread

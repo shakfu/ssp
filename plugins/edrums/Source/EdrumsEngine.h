@@ -5,6 +5,7 @@
 
 #include "Pattern.h"
 #include "Voice.h"
+#include "engine/Dsp.h"
 #include "engine/Engine.h"
 
 namespace edrums {
@@ -17,7 +18,9 @@ enum class Route { Stereo, Split, Random };
 class EdrumsEngine : public ssp::engine::Engine {
 public:
     static constexpr int DRUMS = 4;
-    enum { I_CLOCK, I_RESET, I_MAX };
+    // Clock and Reset; then a trigger per drum that fires it, as its trig button does, appended so that
+    // presets keep their jacks
+    enum { I_CLOCK, I_RESET, I_TRIG, I_MAX = I_TRIG + DRUMS };
     enum { O_L, O_R, O_1, O_2, O_3, O_4, O_TRIG_1, O_TRIG_2, O_TRIG_3, O_TRIG_4, O_MAX };
     static constexpr float TRIG_S = 0.005f;  // trigger pulse length, at most half the step spacing
 
@@ -88,7 +91,7 @@ private:
     Controls ctl_[DRUMS];
     Drum dk_[DRUMS];
     Route route_ = Route::Stereo;
-    bool clockHigh_ = false, resetHigh_ = false;
+    ssp::engine::Schmitt clockIn_, resetIn_, trigIn_[DRUMS];
     double sinceClock_ = 0.0, period_ = 0.0;  // samples since the last clock pulse, and between the last two
 };
 

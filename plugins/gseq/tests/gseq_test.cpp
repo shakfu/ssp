@@ -10,20 +10,12 @@
 #include <vector>
 
 #include "GseqEngine.h"
+#include "../../common/tests/Check.h"
 
 using gseq::GseqEngine;
 using Step = GseqEngine::Step;
 using Row = GseqEngine::Row;
 
-static int failures = 0;
-#define CHECK(cond)                                               \
-    do {                                                          \
-        if (!(cond)) {                                            \
-            std::printf("FAILED line %d: %s\n", __LINE__, #cond); \
-            failures++;                                           \
-        }                                                         \
-    } while (0)
-#define NEAR(a, b, tol) CHECK(std::fabs(double(a) - double(b)) <= (tol))
 
 // 120 bpm, 16ths: a step is 6000 samples at 48 kHz
 static constexpr int RATE = 48000, BLOCK = 128, STEP16 = 6000, OUTS = 3 * GseqEngine::VOICES;

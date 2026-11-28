@@ -3,9 +3,7 @@
 #include "PluginEditor.h"
 #include "ssp/EditorHost.h"
 
-static float value(const RangedAudioParameter& p) {
-    return p.convertFrom0to1(p.getValue());
-}
+using ssp::value;
 
 PluginProcessor::PluginProcessor()
     : EngineProcessor(getBusesProperties(), createParameterLayout(), std::make_unique<fsyn::FluidEngine>()),

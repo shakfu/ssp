@@ -15,34 +15,17 @@
 #include <dirent.h>
 
 #include "CsoundEngine.h"
+#include "../../common/tests/EngineTest.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
-#define NEAR(a, b, tol) CHECK(std::fabs(double(a) - double(b)) <= (tol))
 
 using csnd::CsoundEngine;
 static constexpr int CH = CsoundEngine::CHANNELS;
 static constexpr int BLOCK = 128;
 
-struct Rig {
+struct Rig : Buffers<CH> {
     CsoundEngine e;
-    std::vector<float> in[CH], out[CH];
-    const float* ip[CH];
-    float* op[CH];
 
-    explicit Rig(float sr = 48000.0f) {
-        for (int c = 0; c < CH; c++) {
-            in[c].assign(BLOCK, 0.0f);
-            out[c].assign(BLOCK, 0.0f);
-            ip[c] = in[c].data();
-            op[c] = out[c].data();
-        }
+    explicit Rig(float sr = 48000.0f) : Buffers(BLOCK) {
         e.prepare(sr, BLOCK);
     }
     // mean |x| of channel c over `blocks` blocks
@@ -143,6 +126,29 @@ static void testEngine(const std::string& dir) {
     r.run(4);
     NEAR(r.out[0][BLOCK - 1], 0.0f, 1e-6);
     CHECK(r.e.status() == "MIDI notes: 1");  // note ons only
+
+    // channel n starts instr n: a note on channel 3 plays instr 3, not instr 1
+    std::string chan = write(dir, "chan.csd", "ksmps = 16\nnchnls = 1\n0dbfs = 1\n"
+                                              "instr 1\n  out a(1)\nendin\n"
+                                              "instr 3\n  out a(notnum() / 128)\nendin");
+    r.load(chan);
+    CHECK(r.e.error().empty());
+    r.e.midi(0x92, 64, 100);
+    r.run(2);
+    NEAR(r.out[0][BLOCK - 1], 0.5f, 1e-6);
+    r.e.midi(0x82, 64, 0);
+    r.run(4);
+    NEAR(r.out[0][BLOCK - 1], 0.0f, 1e-6);
+
+    // controllers reach the orchestra on their channel; a two-byte message before one leaves it intact
+    std::string cc = write(dir, "cc.csd", "ksmps = 16\nnchnls = 1\n0dbfs = 1\nmassign 0, 0\n"
+                                          "instr 10\n  out a(ctrl7(3, 7, 0, 1))\nendin\nschedule 10, 0, -1");
+    r.load(cc);
+    CHECK(r.e.error().empty());
+    r.e.midi(0xD2, 40, 0);  // channel pressure
+    r.e.midi(0xB2, 7, 127);
+    r.run(2);
+    NEAR(r.out[0][BLOCK - 1], 1.0f, 1e-6);
 
     // GEN01 reads a sound file next to the .csd, through the static libsndfile; -1: not normalised
     std::string sub = dir + "/sub";
@@ -340,16 +346,6 @@ static void testCv(const std::string& dir) {
     at(-0.2f, 2.0f);  // -1 V; 10 V, held at the top of the range
     NEAR(r.out[0][BLOCK - 1], 0.14f, 1e-6);
     NEAR(r.out[1][BLOCK - 1], 0.1f, 1e-6);
-}
-
-static int threadCount() {
-    int n = 0;
-    if (DIR* d = opendir("/proc/self/task")) {
-        while (dirent* e = readdir(d))
-            if (e->d_name[0] != '.') n++;
-        closedir(d);
-    }
-    return n;
 }
 
 // Synthor unloads csnd.so after its last module is deleted: no engine thread may outlive it. Runs

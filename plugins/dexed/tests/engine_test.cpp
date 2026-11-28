@@ -16,15 +16,8 @@
 
 #include "DexedEngine.h"
 #include "synth_dexed/dexed.h"
+#include "../../common/tests/Check.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        if (!(cond)) {                                                             \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                            \
-        }                                                                          \
-    } while (0)
 
 using namespace dexed;
 
@@ -51,7 +44,8 @@ struct Rig {
         double sum = 0;
         int count = 0;
         float* out[2] = { l.data(), r.data() };
-        const float* in[DexedEngine::I_MAX] = { cv[0].data(), cv[1].data() };
+        const float* in[DexedEngine::I_MAX];
+        for (int c = 0; c < DexedEngine::I_MAX; c++) in[c] = cv[c].data();
         for (int done = 0; done < total; done += block) {
             int n = std::min(block, total - done);
             e.process(in, out, n);
@@ -425,6 +419,24 @@ static void testThreads() {
     CHECK(r.e.eventsDropped() == 0);
 }
 
+
+// Resonance CV adds to Resonance, as Cutoff CV does to Cutoff; both show their moved value
+static void testResonanceCv() {
+    Rig r;
+    CHECK(std::isnan(r.e.moved(DexedEngine::M_RESONANCE)));
+    r.e.settings.cutoff = 0.5f;
+    r.e.settings.resonance = 0.2f;
+    r.hold(DexedEngine::I_CUTOFF, 0.1f);
+    r.hold(DexedEngine::I_RESONANCE, 0.3f);
+    r.run(0.05f);
+    NEAR(r.e.moved(DexedEngine::M_CUTOFF), 0.6f, 1e-6);
+    NEAR(r.e.moved(DexedEngine::M_RESONANCE), 0.5f, 1e-6);
+    // it reaches the filter: a resonant note differs from a plain one
+    auto res = render([](Rig& x) { x.e.settings.cutoff = 0.3f; x.hold(DexedEngine::I_RESONANCE, 0.8f); });
+    auto noRes = render([](Rig& x) { x.e.settings.cutoff = 0.3f; });
+    CHECK(res != noRes);
+}
+
 int main(int argc, char** argv) {
     if (argc < 2) return 2;
     if (argc > 2 && std::string(argv[2]) == "threads") {
@@ -439,6 +451,7 @@ int main(int argc, char** argv) {
     testSustain();
     testControllers();
     testCv();
+    testResonanceCv();
     testProgramVoice();
     testApplySettings();
     testCartridge(argv[1]);

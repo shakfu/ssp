@@ -4,6 +4,14 @@ radio follows [semantic versioning](https://semver.org). Until 1.0.0, a minor ve
 
 The version is set in `CMakeLists.txt` (`project(RADIO VERSION ...)`) and shown at the top right of the screen.
 
+## [Unreleased]
+
+- Three inputs, appended after B Reset so that presets keep their jacks: In 9 `A/B` adds to the crossfade, and In 10 `A Level` and In 11 `B Level` add to each deck's Level. Each shows an orange mark.
+
+- Station, Start and Speed show an orange mark where their CV moves them, and the moved value. See [Using](../../docs/USING.md#buttons).
+
+- A Reset and B Reset fire above 2 V and must fall below 1 V before they fire again. They fired at each rise past 2.5 V, so a slow or noisy gate near that level could reset a deck twice.
+
 ## [0.1.1] - 2026-10-08
 
 A long Up or Down jumps between decks, a long Right (Prog +) to the mix page and a long Left back.

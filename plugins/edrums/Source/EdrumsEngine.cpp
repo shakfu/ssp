@@ -7,20 +7,12 @@
 
 namespace edrums {
 
-static constexpr float GATE_ON = 0.4f, GATE_OFF = 0.2f;  // 2 V and 1 V
 static constexpr float BUS_TRIM = 0.6f;                  // four voices sum hot before the limiter
 static constexpr uint32_t SEED[EdrumsEngine::DRUMS] = { 0x9e3779b9u, 0x85ebca6bu, 0x6d2b79f5u, 0xc2b2ae35u };
 
 static float rand01(uint32_t& rng) {
     rng = rng * 1664525u + 1013904223u;
     return float(rng >> 8) * (1.0f / 16777216.0f);
-}
-
-// a Schmitt trigger; true on a rising edge
-static bool edge(float v, bool& high) {
-    if (!high && v > GATE_ON) return high = true;
-    if (high && v < GATE_OFF) high = false;
-    return false;
 }
 
 EdrumsEngine::EdrumsEngine() {
@@ -158,12 +150,13 @@ void EdrumsEngine::process(const float* const* in, float* const* out, int n) {
 
     for (int i = 0; i < n; i++) {
         // a reset and a clock on the same sample play the first step
-        if (edge(in[I_RESET][i], resetHigh_)) reset();
-        if (edge(in[I_CLOCK][i], clockHigh_)) clock();
+        if (resetIn_.step(in[I_RESET][i])) reset();
+        if (clockIn_.step(in[I_CLOCK][i])) clock();
         sinceClock_ += 1.0;
         float v[DRUMS];
         for (int d = 0; d < DRUMS; d++) {
             auto& k = dk_[d];
+            if (trigIn_[d].step(in[I_TRIG + d][i])) fire(k, ctl_[d].voice, trigLen(d));
             if (k.subLeft > 0 && (k.subIn -= 1.0) <= 0.0) {
                 k.subLeft--;
                 k.subIn += period_ / std::max(1, ctl_[d].mult);

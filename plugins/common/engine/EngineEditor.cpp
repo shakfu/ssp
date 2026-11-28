@@ -85,19 +85,21 @@ static std::shared_ptr<ssp::ParamButton> button(juce::RangedAudioParameter* p, u
 }
 
 EngineEditor::EngineEditor(EngineProcessor& p, std::vector<ParamPage> pages,
-                           std::vector<juce::RangedAudioParameter*> buttons, const juce::String& browseDir)
+                           std::vector<juce::RangedAudioParameter*> buttons,
+                           const std::optional<juce::String>& browseDir)
     : base_type(&p),
       processor_(p),
       pages_(std::move(pages)),
       buttons_(std::move(buttons)),
       loadBtn_("Load", [&](bool b) { onLoadButton(b); }, 24, juce::Colours::cyan),
-      cancelBtn_("Cancel", [&](bool b) { onCancelButton(b); }, 24, juce::Colours::white) {
+      cancelBtn_("Cancel", [&](bool b) { onCancelButton(b); }, 24, juce::Colours::white),
+      canLoad_(browseDir.has_value()) {
     buttons_.resize(8, nullptr);
     buttons_[B_LOAD] = nullptr;
     main_ = makePageView();
     addView(main_);
 
-    juce::String dir = browseDir;
+    juce::String dir = browseDir.value_or(juce::String());
 #ifdef __APPLE__
     dir = juce::File::getCurrentWorkingDirectory().getFullPathName();
 #endif
@@ -105,7 +107,8 @@ EngineEditor::EngineEditor(EngineProcessor& p, std::vector<ParamPage> pages,
     addView(browser_);
 
     setButtonBounds(loadBtn_, B_LOAD / 4, B_LOAD % 4);
-    addAndMakeVisible(loadBtn_);
+    addChildComponent(loadBtn_);
+    loadBtn_.setVisible(canLoad_);
     setButtonBounds(cancelBtn_, B_CANCEL / 4, B_CANCEL % 4);
     addChildComponent(cancelBtn_);
 
@@ -170,7 +173,7 @@ void EngineEditor::drawView(juce::Graphics& g) {
 }
 
 void EngineEditor::onLoadButton(bool v) {
-    if (loadBtn_.value() == v) return;
+    if (!canLoad_ || loadBtn_.value() == v) return;
     loadBtn_.onButton(v);
     if (v) return;
     if (!fileMode()) {
@@ -183,6 +186,7 @@ void EngineEditor::onLoadButton(bool v) {
 }
 
 void EngineEditor::browse() {
+    if (!canLoad_) return;
     juce::String from = browseFrom();
     if (from.isNotEmpty()) browser_->setFile(from);
     setView(V_FILE);

@@ -16,17 +16,10 @@
 #include "keys/KeyQueue.h"
 #include "Session.h"
 #include "keys/TextBuffer.h"
+#include "../../common/tests/Check.h"
 
 namespace {
 
-int failures = 0;
-#define CHECK(cond)                                                \
-    do {                                                           \
-        if (!(cond)) {                                             \
-            std::printf("FAILED line %d: %s\n", __LINE__, #cond);  \
-            failures++;                                            \
-        }                                                          \
-    } while (0)
 
 using ssp::TextBuffer;
 constexpr uint8_t ENTER = 0x28, BACKSPACE = 0x2A, LEFT = 0x50, UP = 0x52, DOWN = 0x51, ESC = 0x29, DOT = 0x37,

@@ -32,6 +32,8 @@ The screen labels the arrow buttons: Up and Down `EN-` and `EN+`, Left and Right
 
 Encoders 1-4 edit the four controls on the page. Turning while pressing gives finer steps where a module supports it.
 
+Where a CV input, or a module's own modulation, moves a control, an orange mark on the control's bar shows the moved value, and the value shown is the moved one. A preset stores the encoder position. The mark appears once the module runs (see above), in `chrs`, `rdio`, `strc`, `bard`, `gltc`, `brks`, `dexd` and the script modules ([Script editor](script-editor.md#cv)).
+
 ## The general panel
 
 LS and RS pressed together open the general panel, which every module has. It holds the module's MIDI settings: MIDI channel, MIDI IN, MIDI OUT, Note In, and the MIDI automation that maps a CC, note or pressure to a parameter. A preset saves them. Inside `rack`, a module's compact view opens the panel with Up and Down pressed together.

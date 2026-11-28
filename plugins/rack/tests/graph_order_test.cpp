@@ -5,15 +5,8 @@
 #include <utility>
 
 #include "GraphOrder.h"
+#include "../../common/tests/Check.h"
 
-static int failures = 0;
-#define CHECK(cond)                                                                  \
-    do {                                                                             \
-        if (!(cond)) {                                                               \
-            std::fprintf(stderr, "%s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            failures++;                                                              \
-        }                                                                            \
-    } while (0)
 
 static constexpr unsigned N = 10;  // Track::M_MAX: IN, 8 slots, OUT
 using Order = std::array<unsigned, N>;

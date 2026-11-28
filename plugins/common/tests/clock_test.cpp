@@ -5,18 +5,10 @@
 #include <cstdio>
 
 #include "engine/Clock.h"
+#include "Check.h"
 
 using ssp::engine::Clock;
 
-static int failures = 0;
-#define CHECK(cond)                                               \
-    do {                                                          \
-        if (!(cond)) {                                            \
-            std::printf("FAILED line %d: %s\n", __LINE__, #cond); \
-            failures++;                                           \
-        }                                                         \
-    } while (0)
-#define NEAR(a, b, tol) CHECK(std::fabs(double(a) - double(b)) <= (tol))
 
 static constexpr float RATE = 48000.0f, HIGH = 1.0f;  // 5 V
 

@@ -81,19 +81,15 @@ AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLa
 
 PluginProcessor::BusesProperties PluginProcessor::getBusesProperties() {
     BusesProperties props;
-    for (auto* name : { "Clock", "Reset" }) props.addBus(true, name, AudioChannelSet::mono());
+    for (auto* name : { "Clock", "Reset", "Trig 1", "Trig 2", "Trig 3", "Trig 4" })
+        props.addBus(true, name, AudioChannelSet::mono());
     for (auto* name : { "Out L", "Out R", "1 Out", "2 Out", "3 Out", "4 Out", "1 Trig", "2 Trig", "3 Trig", "4 Trig" })
         props.addBus(false, name, AudioChannelSet::mono());
     return props;
 }
 
-static float value(RangedAudioParameter& p) {
-    return p.convertFrom0to1(p.getValue());
-}
-
-static int whole(RangedAudioParameter& p) {
-    return int(std::lround(value(p)));
-}
+using ssp::value;
+using ssp::whole;
 
 void PluginProcessor::control(const float* const*, int) {
     auto& e = edrums();
