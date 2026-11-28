@@ -89,6 +89,7 @@ PluginProcessor::BusesProperties PluginProcessor::getBusesProperties() {
         for (int i = 0; i < Engine::I_PER_DECK; i++)
             props.addBus(true, String(deckName[d]) + " " + cv[i], AudioChannelSet::mono());
     for (auto* name : { "A/B", "A Level", "B Level" }) props.addBus(true, name, AudioChannelSet::mono());
+    addCvJacks(props, 8);  // CV 1-8, for the general panel's CV mappings
     for (auto* name : { "Out L", "Out R", "A Out", "B Out" }) props.addBus(false, name, AudioChannelSet::mono());
     return props;
 }

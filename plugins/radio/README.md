@@ -79,6 +79,7 @@ The pages form three groups: deck A, deck B, and the global `mix` and `settings`
 | 5-8 | `B Station`, `B Start`, `B Speed`, `B Reset` | as 1-4, for deck B |
 | 9 | `A/B` | added to A/B; 5 V spans the range |
 | 10, 11 | `A Level`, `B Level` | added to each deck's Level; 5 V spans the range |
+| 12-19 | `CV 1` to `CV 8` | assignable to any control in the general panel: [Using](../../docs/USING.md#cv-mappings) |
 
 | Out | Name | Carries |
 |-|-|-|

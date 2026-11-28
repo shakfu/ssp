@@ -11,8 +11,13 @@ void BaseParamControl::paramChanged(float) {
 }
 
 float BaseParamControl::modulated() const {
-    auto* m = dynamic_cast<const ModulatedParameter*>(&param_);
-    return m ? m->modulatedValue() : -1.0f;
+    if (auto* m = dynamic_cast<const ModulatedParameter*>(&param_)) {
+        float v = m->modulatedValue();
+        if (v >= 0.0f) return v;
+    }
+    // a CV mapping from the general panel, where the engine reports nothing of its own
+    auto* f = dynamic_cast<const BaseFloatParameter*>(&param_);
+    return f && f->hasCv() ? f->effective() : -1.0f;
 }
 
 juce::String BaseParamControl::getTextValue() {
@@ -142,9 +147,12 @@ void BarParamControl::paint(juce::Graphics& g) {
         g.setColour(juce::Colours::white);
         g.drawVerticalLine(be + 2, int(h / 2) + 2, int(h / 2) + 2 + fh - 4);
         float m = modulated();
-        if (m >= 0.0f) {  // where modulation has moved the value
+        if (m >= 0.0f) {  // where modulation has moved the value; edged in black, to show on an orange bar
+            int x = int((w - 4) * m) + 1;
+            g.setColour(juce::Colours::black);
+            g.fillRect(x - 1, int(h / 2) + 2, 5, int(fh) - 4);
             g.setColour(juce::Colours::orange);
-            g.fillRect(int((w - 4) * m) + 1, int(h / 2) + 2, 3, int(fh) - 4);
+            g.fillRect(x, int(h / 2) + 2, 3, int(fh) - 4);
         }
     } else {
         int bl = ((w - 4) / p.getNumSteps());

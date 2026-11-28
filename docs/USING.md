@@ -38,6 +38,24 @@ Where a CV input, or a module's own modulation, moves a control, an orange mark 
 
 LS and RS pressed together open the general panel, which every module has. It holds the module's MIDI settings: MIDI channel, MIDI IN, MIDI OUT, Note In, and the MIDI automation that maps a CC, note or pressure to a parameter. A preset saves them. Inside `rack`, a module's compact view opens the panel with Up and Down pressed together.
 
+### CV mappings
+
+A CV mapping drives one of the module's controls from an input jack. Most modules have generic jacks `CV 1` to `CV 8` after their own for this (`sfct` has `CV 1` to `CV 6`); a mapping can also use any of the module's other jacks. The script modules map their In 1-8.
+
+1. Open the general panel and press Learn (button 1).
+2. Close the panel (LS and RS) and turn the encoder of the control to map, on the module's page. Turn it: a press resets the control. The panel's top line, in yellow, then names the control.
+3. Patch a cable into the jack. With a cable already in a `CV n` jack, move its CV instead, by 0.2 V or more: the first `CV n` jack to move is mapped. Other jacks map only as they are patched. The mapping appears in the panel's list: the control, the jack, `CV+` or `CV=`, the jack's number.
+
+In the list, encoder 1 selects a mapping and Delete (button 5) removes it. For the selected mapping:
+
+| Encoder | Sets |
+|-|-|
+| 2 | depth: at 1.00, 5 V spans the control's range |
+| 3 | offset, as a fraction of the range |
+| 4 | right: `CV=`, the CV replaces the control's value; left: `CV+`, it adds to it (the default) |
+
+The CV is read once a block, about every 3 ms. While its jack is unpatched, the control plays its own value. The control's bar shows an orange mark where the CV has moved it; the knob itself does not move, and a preset saves the knob and the mapping. Only number controls take a mapping, not switches or lists. A control has one mapping, MIDI or CV.
+
 ## USB devices
 
 The SSP's left USB port takes MIDI controllers and keyboards only through a powered USB hub. A USB keyboard needs a USB 2.0 hub: plugged in directly, or through a USB 1.1 hub, it is not detected.

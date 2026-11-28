@@ -19,6 +19,7 @@ Copy `gseq.so` to `BOOT/plugins` (from source: `make install MOD=gseq`) and rest
 |-|-|-|
 | 1 | `Reset` | a rising edge returns every row to its first step |
 | 2 | `Clock` | clock pulses; see [Clock](#clock) |
+| 3-10 | `CV 1` to `CV 8` | assignable to any control in the general panel: [Using](../../docs/USING.md#cv-mappings) |
 
 | Voice | Gate | Pitch CV | Velocity CV |
 |-|-|-|-|

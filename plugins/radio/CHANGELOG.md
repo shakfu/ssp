@@ -6,6 +6,8 @@ The version is set in `CMakeLists.txt` (`project(RADIO VERSION ...)`) and shown 
 
 ## [Unreleased]
 
+- In 12-19 `CV 1` to `CV 8`: generic jacks that any control can be mapped to in the general panel, appended so that presets keep their jacks.
+
 - Three inputs, appended after B Reset so that presets keep their jacks: In 9 `A/B` adds to the crossfade, and In 10 `A Level` and In 11 `B Level` add to each deck's Level. Each shows an orange mark.
 
 - Station, Start and Speed show an orange mark where their CV moves them, and the moved value. See [Using](../../docs/USING.md#buttons).

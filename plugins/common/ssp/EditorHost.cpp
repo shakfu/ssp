@@ -219,6 +219,7 @@ void EditorHost::onRightShiftButton(bool v) {
 }
 
 void EditorHost::onSSPTimer() {
+    processor_->serviceLearn();  // Learn on a CV jack the audio thread saw move
     editor_->onSSPTimer();
 }
 

@@ -66,4 +66,5 @@ Playing `alda` scores in Synthor, FluidR3_GM ran at 4-5% DSP on average, 9-10% a
 | Jack | Name | |
 |-|-|-|
 | In 1 | `Gain CV` | adds to Gain, 0.2 per volt, read once per block |
+| In 2-9 | `CV 1` to `CV 8` | assignable to any control in the general panel: [Using](../../docs/USING.md#cv-mappings) |
 | Out 1, 2 | `Out L`, `Out R` | stereo |

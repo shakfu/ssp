@@ -69,6 +69,7 @@ void EngineProcessor::processBlock(juce::AudioSampleBuffer& buffer, juce::MidiBu
         for (int c = 0; c < nIn; c++) in_.copyFrom(c, 0, buffer, c, pos, len);
         for (int c = 0; c < int(outPtrs_.size()); c++)
             outPtrs_[size_t(c)] = c < nOut ? buffer.getWritePointer(c, pos) : spare_.getWritePointer(c);
+        applyCv(inPtrs_.data(), nIn, len);
         control(inPtrs_.data(), len);
         engine_->process(inPtrs_.data(), outPtrs_.data(), len);
     }

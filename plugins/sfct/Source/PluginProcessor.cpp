@@ -37,6 +37,12 @@ PluginProcessor::PluginProcessor(const AudioProcessor::BusesProperties& ioLayout
     formatManager_.registerBasicFormats();
     for (unsigned v = 0; v < VOICES; v++)
         for (auto* p : getVoice(v).params()) vts().addParameterListener(p->paramID, this);
+    // Rate, Start and End show where their track's Rate and Pos CV move them
+    for (unsigned v = 0; v < VOICES; v++) {
+        auto& vp = getVoice(v);
+        for (auto [p, k] : { std::pair{ &vp.rate, int(M_RATE) }, { &vp.start, int(M_START) }, { &vp.end, int(M_END) } })
+            static_cast<ssp::ModulatedFloatParameter&>(*p).movedBy([this, v, k = k] { return moved_[int(v) * M_PER_VOICE + k]; });
+    }
     for (unsigned pair = 0; pair < PAIRS; pair++) vts().addParameterListener(getLinkId(pair), this);
     vts().addParameterListener(ID::mode, this);
 
@@ -139,10 +145,10 @@ AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLa
         grp->addChild(std::make_unique<ssp::BaseBoolParameter>(id(ID::rec), desc + "Rec", false));
         grp->addChild(std::make_unique<ssp::BaseBoolParameter>(id(ID::loop), desc + "Loop", true));
         grp->addChild(std::make_unique<ssp::BaseBoolParameter>(id(ID::cut), desc + "Cut", false));
-        grp->addChild(std::make_unique<ssp::BaseFloatParameter>(id(ID::rate), desc + "Rate", -4.0f, 4.0f, rates[t]));
+        grp->addChild(std::make_unique<ssp::ModulatedFloatParameter>(id(ID::rate), desc + "Rate", -4.0f, 4.0f, rates[t]));
         grp->addChild(
-            std::make_unique<ssp::BaseFloatParameter>(id(ID::start), desc + "Start", 0.0f, MAX_SECONDS, 0.0f));
-        grp->addChild(std::make_unique<ssp::BaseFloatParameter>(id(ID::end), desc + "End", 0.0f, MAX_SECONDS, 4.0f));
+            std::make_unique<ssp::ModulatedFloatParameter>(id(ID::start), desc + "Start", 0.0f, MAX_SECONDS, 0.0f));
+        grp->addChild(std::make_unique<ssp::ModulatedFloatParameter>(id(ID::end), desc + "End", 0.0f, MAX_SECONDS, 4.0f));
         grp->addChild(std::make_unique<ssp::BaseFloatParameter>(id(ID::level), desc + "Level", 0.0f, 1.0f,
                                                                 front ? 0.8f : 0.6f));
         grp->addChild(
@@ -515,6 +521,7 @@ void PluginProcessor::processBlock(AudioSampleBuffer& buffer, MidiBuffer& midiMe
 
     inRms_[0].process(buffer, I_IN_L);
     inRms_[1].process(buffer, I_IN_R);
+    applyCv(buffer.getArrayOfReadPointers(), std::min(getTotalNumInputChannels(), buffer.getNumChannels()), int(n));
 
     // read the CV inputs first: the outputs overwrite their channels
     struct {
@@ -602,6 +609,12 @@ void PluginProcessor::processBlock(AudioSampleBuffer& buffer, MidiBuffer& midiMe
             p[v].phaseOffset = normValue(tp.phase_off);
             p[v] = sfct::withCv(p[v], cv[t].rate, cv[t].pos, cv[t].gate, engine_.bufferSeconds());
             cut[v] = cut[v] || cv[t].trig;
+            const float none = std::numeric_limits<float>::quiet_NaN();
+            unsigned ch = I_TRACK_1 + t * TI_MAX;
+            bool ratePatched = isInputEnabled(ch + TI_RATE), posPatched = isInputEnabled(ch + TI_POS);
+            moved_.set(int(v) * M_PER_VOICE + M_RATE, ratePatched ? p[v].rate : none);
+            moved_.set(int(v) * M_PER_VOICE + M_START, posPatched ? p[v].loopStart : none);
+            moved_.set(int(v) * M_PER_VOICE + M_END, posPatched ? p[v].loopEnd : none);
         }
         int src = int(normValue(tp.fb_src)) - 1;
         if (src < 0) continue;

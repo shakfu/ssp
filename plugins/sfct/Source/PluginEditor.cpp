@@ -44,7 +44,7 @@ public:
     VoiceView(PluginProcessor& p, unsigned v) : PagedView(p) {
         auto& vp = p.getVoice(v);
         auto k = trackClrs[v / 2];
-        addParamPage(c(vp.rate, 0.05f, 0.001f, k), c(vp.start, 1.0f, 0.01f, k), c(vp.end, 1.0f, 0.01f, k),
+        addParamPage(c(vp.rate, 0.05f, 0.001f, k), c(vp.start, 0.1f, 0.001f, k), c(vp.end, 0.1f, 0.001f, k),
                      c(vp.level, 0.1f, 0.01f, k));
         addParamPage(c(vp.rec_level, 0.1f, 0.01f, k), c(vp.pre_level, 0.1f, 0.01f, k), c(vp.in_gain, 0.1f, 0.01f, k),
                      c(vp.pan, 0.1f, 0.01f, k));

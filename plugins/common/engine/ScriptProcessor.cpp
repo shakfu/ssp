@@ -163,7 +163,7 @@ ScriptProcessor::BusesProperties ScriptProcessor::getBusesProperties() {
 }
 
 void ScriptProcessor::control(const float* const* in, int) {
-    for (int i = 0; i < PARAMS; i++) script().setParam(i, params_[size_t(i)]->getValue());
+    for (int i = 0; i < PARAMS; i++) script().setParam(i, static_cast<ssp::BaseFloatParameter*>(params_[size_t(i)])->effective());
     script().readCv(in);
 }
 

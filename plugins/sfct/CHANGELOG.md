@@ -6,6 +6,12 @@ The version is set in `CMakeLists.txt` (`project(SFCT VERSION ...)`) and shown a
 
 ## [Unreleased]
 
+- Start and End step 0.1 s, or 1 ms while the encoder is pressed; they stepped 1 s, or 10 ms.
+
+- Rate shows an orange mark where a patched T Rate jack moves it, and Start and End where a patched T Pos jack moves them. They had none: the track's CV applies after the controls are read.
+
+- In 19-24 `CV 1` to `CV 6`: generic jacks that any control can be mapped to in the general panel. On a linked track, the follower copies the leader's mapped control.
+
 - The Cut inputs fire above 2 V and must fall below 1 V before they fire again, as the other modules' trigger inputs do. They fired at each rise past 2.5 V, so a noisy gate could cut twice.
 
 ## [0.2.0] - 2026-10-24

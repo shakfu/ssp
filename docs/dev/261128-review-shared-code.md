@@ -150,6 +150,8 @@ Left for an assignable CV mapping:
 | `fsyn` | Reverb, Chorus | 1 |
 | `rack` | track Level and Mute (state, not parameters) | 8 |
 
+Done 2026-11-28 for the table above: CV mappings in the general panel ([USING.md](../USING.md#cv-mappings)), with generic jacks `CV 1` to `CV 8` on the ten fixed-jack modules (`sfct` `CV 1` to `CV 6`). Not covered: switches and lists (`edrm` Mute, choice controls), which a mapping refuses; `rack`'s track levels and `ttyp`, which add no jacks; `rack` passes its 8 inputs to its modules through the matrix.
+
 As on the hardware, by design: `brks` Random and Filter, `ttyp` PARAM, `sapf` Mouse X/Y. `dexd` and `fsyn` play from MIDI only, with no pitch or gate input.
 
 Constraints: new inputs append, never reorder, so saved presets keep their connections. sfct has 6 inputs free; the script engines have none past In 8.

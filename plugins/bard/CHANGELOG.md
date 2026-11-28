@@ -6,6 +6,8 @@ The version is set in `CMakeLists.txt` (`project(BARD VERSION ...)`) and shown a
 
 ## [Unreleased]
 
+- In 16-23 `CV 1` to `CV 8`: generic jacks that any control can be mapped to in the general panel, appended so that presets keep their jacks.
+
 - Six inputs, appended after A/B so that presets keep their jacks: In 10-11 `A Rate`, `B Rate`, V/oct on each deck's speed within Rate's 0.5x to 2.5x (with a mark on Rate); In 12-13 `A Play`, `B Play` and In 14-15 `A Back`, `B Back`, triggers that act as the buttons.
 
 - Book, Mark, Volume and A/B show an orange mark where their CV moves them, and the moved value. See [Using](../../docs/USING.md#buttons).

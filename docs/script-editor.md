@@ -106,7 +106,7 @@ The modules have sixteen controls, `p1`..`p16`. Each exists for presets, MIDI le
 
 ### `@pN` lines
 
-`csnd`, `chuk`, `mlsp` and `scsy`'s sidecar declare controls in comment lines. The comment syntax is in each README. The form is `@pN label [min max [unit]] [log] [cv N]`:
+`csnd`, `chuk`, `mlsp`, `prdt` and `scsy`'s sidecar declare controls in comment lines. The comment syntax is in each README. The form is `@pN label [min max [unit]] [log] [cv N]`:
 
 - The label is one word.
 - Without a range a control is 0 to 1.
@@ -124,7 +124,7 @@ The modules have sixteen controls, `p1`..`p16`. Each exists for presets, MIDI le
 
 ## CV
 
-In 1..In 8 and Out 1..Out 8 carry audio and CV alike. An SSP signal of 1.0 is 5 V, so CV is 0.2 per volt: 1 V is 0.2, and 1 V/oct pitch is 0.2 per octave. This applies to `csnd`, `chuk`, `fstr` and `scsy`; each README gives the program's own syntax.
+In 1..In 8 and Out 1..Out 8 carry audio and CV alike. An SSP signal of 1.0 is 5 V, so CV is 0.2 per volt: 1 V is 0.2, and 1 V/oct pitch is 0.2 per octave. This applies to `csnd`, `chuk`, `fstr`, `scsy`, `mlsp`, `prdt` and `sapf`; each README gives the program's own syntax.
 
 A program gets CV in two ways: on a control, or by reading the input itself.
 
@@ -141,6 +141,7 @@ A control with CV follows input N: `cv N` on its `@pN` line, or `[cv:N]` in an `
 - An orange mark on the control's bar shows where the CV has moved it, and the value shown is the moved one. A preset stores the encoder position, not the moved value.
 - The input still reaches the program as audio.
 - How often the CV is read differs per module; see its README.
+- Any control, including the fixed ones of `alda` and `sapf`, can also take a CV mapping in the general panel, from In 1-8 ([Using](USING.md#cv-mappings)). It moves the control before the program reads it, so a `cv N` on the same control adds to it.
 
 ### CV in the program
 

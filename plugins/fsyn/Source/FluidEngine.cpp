@@ -165,6 +165,7 @@ void FluidEngine::apply(Synth& s, float cvGain) {
     float gain = std::clamp(n.gain + cvGain, 0.0f, 2.0f);
     if (gain != gainPlayed_) fluid_synth_set_gain(s.synth, gain);
     gainPlayed_ = gain;
+    moved_.set(0, gain);
     // below MAX_VOICES, a lower polyphony ends voices and allocates nothing
     if (n.voices != applied_.voices) fluid_synth_set_polyphony(s.synth, std::clamp(n.voices, 1, MAX_VOICES));
     if (n.reverb != applied_.reverb) fluid_synth_set_reverb_group_level(s.synth, -1, std::clamp(n.reverb, 0.0f, 1.0f));

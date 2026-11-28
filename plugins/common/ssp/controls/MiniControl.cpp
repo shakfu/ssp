@@ -53,9 +53,12 @@ void MiniControl::paint(juce::Graphics& g) {
         g.setColour(juce::Colours::white);
         g.drawVerticalLine(ve, bposY, bposY + bH);
         float m = modulated();
-        if (m >= 0.0f) {  // where modulation has moved the value
+        if (m >= 0.0f) {  // where modulation has moved the value; edged in black, to show on an orange bar
+            int x = int((w - 1) * m) - 1;
+            g.setColour(juce::Colours::black);
+            g.fillRect(x - 1, int(bposY), 5, int(bH));
             g.setColour(juce::Colours::orange);
-            g.fillRect(int((w - 1) * m) - 1, int(bposY), 3, int(bH));
+            g.fillRect(x, int(bposY), 3, int(bH));
         }
 
     } else {

@@ -25,6 +25,8 @@ public:
     virtual ~SystemEditor();
 
     void midiLearn(bool b);
+    // what Learn waits for, for the panel to show; empty while it is off
+    juce::String learnLine() const;
     void deleteAutomation(bool b);
     void noteInput(bool b);
 

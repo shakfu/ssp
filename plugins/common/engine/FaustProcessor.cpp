@@ -58,7 +58,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout FaustProcessor::layout(const
 }
 
 void FaustProcessor::control(const float* const*, int) {
-    for (size_t i = 0; i < params_.size(); i++) faust().set(int(i), params_[i]->convertFrom0to1(params_[i]->getValue()));
+    for (size_t i = 0; i < params_.size(); i++) faust().set(int(i), ssp::value(*params_[i]));
 }
 
 // four controls a page, in the kernel's order; a step is a twentieth of the range, fine a tenth of that

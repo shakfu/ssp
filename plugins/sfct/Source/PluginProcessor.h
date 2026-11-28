@@ -9,6 +9,7 @@
 #include "Engine.h"
 #include "Tempo.h"
 #include "engine/Dsp.h"
+#include "engine/Engine.h"
 #include "ssp/BaseProcessor.h"
 #include "ssp/controls/RmsTrack.h"
 
@@ -160,6 +161,7 @@ public:
     static BusesProperties getBusesProperties() {
         BusesProperties props;
         for (auto i = 0; i < I_MAX; i++) { props.addBus(true, getInputBusName(i), AudioChannelSet::mono()); }
+        addCvJacks(props, 24 - I_MAX);  // CV 1-6, for the general panel's CV mappings
         for (auto i = 0; i < O_MAX; i++) { props.addBus(false, getOutputBusName(i), AudioChannelSet::mono()); }
         return props;
     }
@@ -242,12 +244,16 @@ private:
     static const String getInputBusName(int channelIndex);
     static const String getOutputBusName(int channelIndex);
 
-    inline float normValue(RangedAudioParameter& p) { return p.convertFrom0to1(p.getValue()); }
+    // with a CV mapping's CV, as the engine plays it
+    inline float normValue(RangedAudioParameter& p) { return ssp::value(p); }
 
     sfct::Engine engine_;
     bool cutHeld_[VOICES] = {};
     std::atomic<unsigned> cutMask_{ 0 };  // voices to cut to loop start after a load
     ssp::engine::Schmitt cutIn_[PAIRS];    // cut trigger inputs, per track
+    // each voice's Rate, Start and End as its track's Rate and Pos CV moved them; NaN while unpatched
+    enum { M_RATE, M_START, M_END, M_PER_VOICE };
+    ssp::engine::Moved<VOICES * M_PER_VOICE> moved_;
     double lastPhase_[PAIRS] = {};         // each track's last quantised phase, for Tn Phase
     std::atomic<unsigned> recOnceMask_{ 0 };
     sfct::ClockTempo tempo_;               // MIDI input thread only

@@ -12,6 +12,7 @@ PluginProcessor::PluginProcessor()
       chorus_(*vts().getParameter("chorus")),
       voices_(*vts().getParameter("voices")) {
     init();
+    static_cast<ssp::ModulatedFloatParameter&>(gain_).movedBy([this] { return fluid().movedGain(); });  // Gain CV's mark
     noteInput(true);
     if (File(DEFAULT_FONT).existsAsFile()) loadFont(DEFAULT_FONT);
 }
@@ -19,7 +20,7 @@ PluginProcessor::PluginProcessor()
 AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLayout() {
     AudioProcessorValueTreeState::ParameterLayout params;
     fsyn::Settings d;
-    params.add(std::make_unique<ssp::BaseFloatParameter>("gain", "Gain", 0.0f, 2.0f, d.gain));
+    params.add(std::make_unique<ssp::ModulatedFloatParameter>("gain", "Gain", 0.0f, 2.0f, d.gain));
     params.add(std::make_unique<ssp::BaseFloatParameter>("reverb", "Reverb", 0.0f, 1.0f, d.reverb));
     params.add(std::make_unique<ssp::BaseFloatParameter>("chorus", "Chorus", 0.0f, 1.0f, d.chorus));
     params.add(std::make_unique<ssp::BaseFloatParameter>("voices", "Voices", 1.0f, float(fsyn::FluidEngine::MAX_VOICES),
@@ -31,6 +32,7 @@ AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLa
 PluginProcessor::BusesProperties PluginProcessor::getBusesProperties() {
     BusesProperties props;
     props.addBus(true, "Gain CV", AudioChannelSet::mono());
+    addCvJacks(props, 8);  // CV 1-8, for the general panel's CV mappings
     for (auto* name : { "Out L", "Out R" }) props.addBus(false, name, AudioChannelSet::mono());
     return props;
 }

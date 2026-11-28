@@ -216,6 +216,14 @@ void SystemEditor::midiLearn(bool b) {
     baseProcessor_->midiLearn(b);
 }
 
+juce::String SystemEditor::learnLine() const {
+    if (!baseProcessor_->midiLearn()) return {};
+    int idx = baseProcessor_->learnParam();
+    auto& params = baseProcessor_->getParameters();
+    if (idx < 0 || idx >= params.size()) return "Learn: close this panel (LS+RS) and turn a control's encoder";
+    return "Learn: " + params[idx]->getName(40) + " - patch a jack, or send a MIDI CC";
+}
+
 void SystemEditor::noteInput(bool b) {
     baseProcessor_->noteInput(b);
 }
@@ -231,7 +239,9 @@ void SystemEditor::deleteAutomation(bool b) {
             for (auto ai = am.begin(); ai != am.end(); ai++) {
                 auto& a = ai->second;
                 if (idx == selIdx_) {
-                    am.erase(a.paramIdx_);
+                    int param = a.paramIdx_;
+                    am.erase(param);
+                    baseProcessor_->clearCv(param);
                     if (selIdx_ != 0) {
                         selIdx_--;
                         if (selIdx_ < idxOffset_) idxOffset_ = selIdx_;
@@ -296,6 +306,16 @@ void SystemEditor::onEncoder(unsigned enc, float v) {
                         auto& a = ai->second;
                         a.offset_ += v * 0.01f;
                     }
+                }
+                break;
+            }
+            case 3: {  // a CV mapping: right replaces the control's value, left adds to it
+                std::lock_guard<std::recursive_mutex> amLock(baseProcessor_->midiAutomationLock());
+                auto& am = baseProcessor_->midiAutomation();
+                if (selIdx_ < am.size()) {
+                    auto ai = std::next(am.begin(), selIdx_);
+                    auto& a = ai->second;
+                    if (a.midi_.type_ == BaseProcessor::MidiAutomation::Midi::T_CV) a.replace_ = v > 0;
                 }
                 break;
             }

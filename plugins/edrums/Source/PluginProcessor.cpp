@@ -83,6 +83,7 @@ PluginProcessor::BusesProperties PluginProcessor::getBusesProperties() {
     BusesProperties props;
     for (auto* name : { "Clock", "Reset", "Trig 1", "Trig 2", "Trig 3", "Trig 4" })
         props.addBus(true, name, AudioChannelSet::mono());
+    addCvJacks(props, 8);  // CV 1-8, for the general panel's CV mappings
     for (auto* name : { "Out L", "Out R", "1 Out", "2 Out", "3 Out", "4 Out", "1 Trig", "2 Trig", "3 Trig", "4 Trig" })
         props.addBus(false, name, AudioChannelSet::mono());
     return props;

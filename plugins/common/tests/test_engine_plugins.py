@@ -197,6 +197,15 @@ def test_sfct_buffer_channel(plugins, tmp_path):
         assert f'BUFFER_FILE_0="{quad}"' in state  # a failed load keeps the preset's reference
 
 
+def test_sfct_cv_marks(plugins, tmp_path):
+    # T1 Rate (In 3) unpatched: no mark; patched, a mark on Rate that 1 V moves right (the rate doubles)
+    run(plugins, "sfct", "prepare", 48000, 128, "in", 2, 0.2, "run", 0.1, 128, "render", tmp_path / "off.bgra")
+    assert not orange_pixels(tmp_path / "off.bgra")
+    run(plugins, "sfct", "prepare", 48000, 128, "enable", 2, "in", 2, 0.0, "run", 0.1, 128, "render", tmp_path / "0v.bgra")
+    run(plugins, "sfct", "prepare", 48000, 128, "enable", 2, "in", 2, 0.2, "run", 0.1, 128, "render", tmp_path / "1v.bgra")
+    at_0v, at_1v = orange_pixels(tmp_path / "0v.bgra"), orange_pixels(tmp_path / "1v.bgra")
+    assert at_0v and at_1v and max(at_1v) > max(at_0v)
+
 def test_edrums(plugins):
     # one rising edge on Clock plays step 0 of drum 1's default 4 of 16; blocks of 300 are split
     levels, state = run(plugins, "edrums", "prepare", 48000, 128, "in", 0, 1, "run", 0.2, 300, "level", 0, "level", 2,
@@ -758,8 +767,8 @@ def test_dexed(plugins, tmp_path):
     bank = tmp_path / "bank.syx"
     cartridge(bank, [f"V{i}" for i in range(32)])
     r = subprocess.run([plugins, so("dexed"), "channels"], capture_output=True, text=True, timeout=60)
-    assert r.stdout.split("\n")[:6] == ["io 3 2", "input Cutoff CV", "input Mod CV", "input Resonance CV", "output Out L",
-                                         "output Out R"]
+    assert r.stdout.split("\n")[:14] == ["io 11 2", "input Cutoff CV", "input Mod CV", "input Resonance CV",
+                                          *[f"input CV {k}" for k in range(1, 9)], "output Out L", "output Out R"]
     # no notes: silent; the preset keeps the cartridge and the chosen voice's 155 bytes
     levels, state = run(plugins, "dexed", "prepare", 48000, 128, "set", "voice", 3, "set", "cartridge", bank,
                         "run", 0.1, 300, "level", 0, "render", tmp_path / "f.bgra", "state")
@@ -787,7 +796,8 @@ def test_dexed(plugins, tmp_path):
 def test_fsyn(plugins, tmp_path):
     font = ROOT / "build" / "deps" / "src" / "TimGM6mb.sf2"
     r = subprocess.run([plugins, so("fsyn"), "channels"], capture_output=True, text=True, timeout=60)
-    assert r.stdout.split("\n")[:4] == ["io 1 2", "input Gain CV", "output Out L", "output Out R"]
+    assert r.stdout.split("\n")[:12] == ["io 9 2", "input Gain CV", *[f"input CV {k}" for k in range(1, 9)],
+                                          "output Out L", "output Out R"]
     # the font loads on the worker, and the preset keeps it; no notes: silent
     levels, state = run(plugins, "fsyn", "prepare", 48000, 128, "set", "soundfont", font, "wait", 1.0,
                         "run", 0.1, 300, "level", 0, "render", tmp_path / "f.bgra", "state")
@@ -802,9 +812,10 @@ def test_fsyn(plugins, tmp_path):
 
 def test_breaks(plugins, tmp_path):
     r = subprocess.run([plugins, so("breaks"), "channels"], capture_output=True, text=True, timeout=60)
-    assert r.stdout.split("\n")[:16] == ["io 11 4", "input Clock", "input Tap", "input Mode", "input Mult",
+    assert r.stdout.split("\n")[:24] == ["io 19 4", "input Clock", "input Tap", "input Mode", "input Mult",
                                           "input Bank", "input Play", "input Unused 7", "input Unused 8",
-                                          "input Amen CV", "input Break CV", "input Sample CV", "output Out L",
+                                          "input Amen CV", "input Break CV", "input Sample CV",
+                                          *[f"input CV {k}" for k in range(1, 9)], "output Out L",
                                           "output Out R", "output Trig", "output Clock Out"]
     core = next((ROOT / "build" / "deps" / "src").glob("core-*"))
     spec = importlib.util.spec_from_file_location("core_fixtures", core / "test" / "rack" / "fixtures.py")

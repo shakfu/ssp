@@ -6,6 +6,8 @@ The version is set in `CMakeLists.txt` (`project(EDRUMS VERSION ...)`) and shown
 
 ## [Unreleased]
 
+- In 7-14 `CV 1` to `CV 8`: generic jacks that any control can be mapped to in the general panel, appended so that presets keep their jacks.
+
 - In 3-6 `Trig 1` to `Trig 4` fire each track's drum on a rising edge, as buttons 1 to 4 do; appended after Reset so that presets keep their jacks.
 
 - Button 5 no longer shows Load: the module loads no files, and the browser it opened did nothing.

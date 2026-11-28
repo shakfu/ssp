@@ -6,6 +6,8 @@ The version is set in `CMakeLists.txt` (`project(DEXED VERSION ...)`) and shown 
 
 ## [Unreleased]
 
+- In 4-11 `CV 1` to `CV 8`: generic jacks that any control can be mapped to in the general panel, appended so that presets keep their jacks.
+
 - In 3 `Resonance CV` adds to Resonance, appended after Mod CV so that presets keep their jacks. Cutoff and Resonance show an orange mark where their CV moves them.
 
 - A MIDI program change or a voice step sets the Voice parameter as one edit, with begin and end gestures, as the encoders do.

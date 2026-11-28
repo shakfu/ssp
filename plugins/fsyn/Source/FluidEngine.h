@@ -30,6 +30,8 @@ class FluidEngine : public ssp::engine::Engine {
 public:
     static constexpr int MAX_VOICES = 256;  // allocated at load: a lower Voices setting does not allocate
     enum { I_GAIN, I_MAX };                 // CV, read once per block: added to Gain, 1.0 (5 V) per unit
+    // Any thread: Gain as its CV moved it; NaN before a block
+    float movedGain() const { return moved_[0]; }
     enum { O_L, O_R, O_MAX };
 
     FluidEngine();
@@ -84,6 +86,7 @@ private:
     unsigned seenGen_ = 0;
     Settings applied_;
     float gainPlayed_ = -1.0f;
+    ssp::engine::Moved<1> moved_;
 
     std::atomic<int> playing_{ 0 };
     std::atomic<int> dropped_{ 0 };

@@ -4,31 +4,37 @@ Changes to the build, tools and presets. Each plugin keeps its own changelog in 
 
 ## [Unreleased]
 
+### Plugins
+
+- CV mappings: in the general panel, Learn maps a jack to a control: turn the control's encoder, then patch the jack, or move a cable already in a `CV n` jack by 0.2 V. The CV adds to the control or replaces it, with a depth and offset; the knob and the preset keep their own value. Ten modules gain generic jacks `CV 1` to `CV 8` (`sfct` `CV 1` to `CV 6`) after their own, and a mapping can use any jack, so `alda`'s spare In 3-8 now reach its controls. See [docs/USING.md](docs/USING.md#cv-mappings).
+
+  Learn first waited for a jack to be patched. Synthor reports a jack only as its routing changes, so a cable already in never mapped; a moving `CV n` jack now maps too.
+
+- New fixed jacks, appended after each plugin's own so that presets keep their connections: `rdio` A/B and A/B Level; `bard` A/B Rate (V/oct) and A/B Play and Back triggers; `strc` A/B Position; `gltc` A/B, A/B Level and A/B Regen triggers; `edrm` Trig 1-4; `dexd` Resonance CV. See each plugin's changelog.
+
+- An orange mark on a control's bar shows where CV moves it, as the script modules showed: now also in `chrs`, `rdio`, `strc`, `bard`, `gltc`, `brks`, `dexd`, `fsyn` and `sfct`, and on any mapped control. It has a black edge, so it shows on an orange bar.
+
+- Gate and trigger inputs in `rdio`, `strc`, `bard`, `edrm` and `sfct` switch on above 2 V and off below 1 V. `rdio`'s reset and `sfct`'s cut fired at each rise past 2.5 V, with no hysteresis.
+
+- `gltc`, `edrm` and `chrs` show no Load: they load no files, and the browser it opened did nothing.
+
+- `csnd` gets controllers, pitch bend and aftertouch, each on its own channel; `mlsp` rejects a bad `@clock` line. See their changelogs.
+
 ### Build and tools
 
-- `SSP_PLUGIN_EXPORTS(colour, categories...)` in `plugins/common/SSPApi.h` defines Synthor's four entry points; each `Source/SSPApi.cpp` is one line. The 21 hand copies had drifted: `brks`, `dexed` and `fsyn` lacked the debug-build `ScopedJuceInitialiser_GUI`. Review: [docs/dev/261128-review-shared-code.md](docs/dev/261128-review-shared-code.md).
+- `SSP_PLUGIN_EXPORTS(colour, categories...)` in `plugins/common/SSPApi.h` defines Synthor's four entry points; each `Source/SSPApi.cpp` is one line. The 21 copies had drifted: `brks`, `dexd` and `fsyn` lacked the debug-build `ScopedJuceInitialiser_GUI`.
 
-- `plugins/common/ssp` loses 8 files and 6 classes nothing used, about 2,100 lines. Binaries do not change; each plugin compiles 5 fewer files.
+- Shared in `plugins/common`, from copies in the plugins: `Schmitt` and `DeckMix` (`engine/Dsp.h`), `Handoff<T>` (`engine/Handoff.h`), `Clock::parse`, `ScriptEngine::midi()`, and `ssp::value`, `whole` and `setParam` (`ssp/controls/BaseParameter.h`). `setParam` wraps a write in a change gesture, which `dexd`'s lacked.
 
-- Script plugins share one MIDI input path: `ScriptEngine::midi()` gets every channel message, and by default passes notes to `midiNote()`. `csnd` now gets controllers and pitch bend; see its changelog.
+- A CV mapping is a `MidiAutomation` of type `T_CV`, numbered after `T_MAX` so that saved types keep theirs. `BaseFloatParameter` holds its CV and `ssp::value()` applies it, so a plugin that reads its controls through `ssp::value()` needs no code of its own.
 
-- `Clock::parse` reads `@clock` lines for `alda` and `mlsp`; `mlsp` now rejects a bad one, as `alda` did. See its changelog.
+- `ScriptEngine::declare()` fixes an engine's controls for every program, and `compile()` can pass the controls it read to `compiled()`. An engine that declared its controls had to override `declared()` too, or the first compile replaced them with the program's `@pN` lines.
 
-- Shared in `plugins/common/engine`, from copies in the plugins:
-  - `Schmitt` (`Dsp.h`): gate and trigger inputs at 2 V on, 1 V off, in `rdio`, `strc`, `bard`, `edrm` and `sfct`. `rdio`'s reset and `sfct`'s cut had no hysteresis.
-  - `DeckMix` (`Dsp.h`): the crossfade, route and soft limit of `rdio`, `strc`, `bard` and `gltc`.
-  - `Handoff<T>` (`Handoff.h`): the lock-free stream hand-over between worker and audio in `rdio`, `strc` and `bard`.
-  - `ssp::value`, `whole` and `setParam` (`BaseParameter.h`) in eight processors. `setParam` wraps the write in a change gesture, which `dexd`'s writes lacked.
+- `plugins/common/ssp` loses 8 files and 6 unused classes, about 2,100 lines. Binaries do not change.
 
-- `EngineEditor` takes no browse folder (`{}`) for a module that loads no files, and then shows no Load: `gltc`, `edrm` and `chrs`.
+- The C++ tests share `plugins/common/tests/Check.h` and `EngineTest.h`; 33 test files had their own copies. `NEAR` now prints both values and fails on NaN.
 
-- The orange modulation mark that script modules show on a CV-moved control now appears in `chrs`, `rdio`, `strc`, `bard`, `gltc`, `brks` and `dexd`. Before, only the script modules' parameter class supplied it. `ssp::ModulatedFloatParameter` reads a value the engine stores each block through `ssp::engine::Moved<N>`; NaN hides the mark until the module first runs, as Synthor runs no module with nothing patched.
-
-- New fixed jacks, each appended after the plugin's existing inputs so that presets keep their jacks: `rdio` A/B and A/B Level; `bard` A/B Rate (V/oct) and A/B Play and Back triggers; `strc` A/B Position; `gltc` A/B, A/B Level and A/B Regen triggers; `edrm` Trig 1-4; `dexd` Resonance CV. See each plugin's changelog. `tools/py2rack/modules-local.json` lists them. Parameters still without CV get an assignable mapping in a later change; the audit is in [docs/dev/261128-review-shared-code.md](docs/dev/261128-review-shared-code.md).
-
-- `ScriptEngine::declare()` fixes an engine's controls for every program, and `compiled()` lets `compile()` pass the controls it read. An engine that declared its controls had to override `declared()` too, or the first compile replaced them with the program's `@pN` lines.
-
-- The C++ tests share `plugins/common/tests/Check.h` (`CHECK`, `NEAR`) and `EngineTest.h` (block buffers, `threadCount`, `rms`, WAV writing); 33 test files had their own copies. `NEAR` now prints both values and fails on NaN. `Schmitt`, `DeckMix` and `ScriptEngine`'s controls have their own tests.
+- `tools/py2rack/modules-local.json` lists the new jacks. The review behind these changes, and the CV audit, are in [docs/dev/261128-review-shared-code.md](docs/dev/261128-review-shared-code.md).
 
 ## [0.6.0]
 

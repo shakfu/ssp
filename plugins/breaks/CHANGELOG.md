@@ -4,6 +4,8 @@ brks follows [semantic versioning](https://semver.org). The version is set in `C
 
 ## [Unreleased]
 
+- In 12-19 `CV 1` to `CV 8`: generic jacks that any control can be mapped to in the general panel, appended so that presets keep their jacks.
+
 - A patched Break or Sample CV shows as an orange mark on its knob, where it has set it; a patched Amen CV shows the slice it chose on the status panel. `Source/ssp_api.inc` gains `core_engine_ssp_cv`, which reads them from the firmware; Run `make deps` (or `scripts/fetch_core.sh ssp`) before building, to regenerate the engine with it.
 
 ## [0.1.1] - 2026-10-31

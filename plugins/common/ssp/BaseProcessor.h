@@ -71,6 +71,8 @@ public:
     std::string getMidiOutId() { return midiOutDeviceId_; }
 
     void midiLearn(bool b);
+    bool midiLearn() const { return midiLearn_; }
+    int learnParam() const { return lastLearn_.paramIdx_; }  // the control Learn holds, or -1
 
     virtual void midiNoteInput(unsigned note, unsigned velocity) { ; }
     // MIDI input thread: each channel message on midiChannel(); notes only while noteInput() is set.
@@ -92,14 +94,18 @@ public:
 
     void onAsyncThread();
 
+    // A parameter's MIDI or CV mapping. CV (T_CV): input num_, read once a block, 1.0 (5 V) times scale_ plus
+    // offset_, normalised, added to the parameter or, with replace_, in its place; float parameters only.
     struct MidiAutomation {
         int paramIdx_ = -1;
         float scale_ = 1.0f;
         float offset_ = 0.0f;
+        bool replace_ = false;
         struct Midi {
             int channel_ = 0;
-            int num_ = 0;  // note num, cc , if applicable
-            enum Type { T_CC, T_PRESSURE, T_NOTE, T_MAX } type_ = T_MAX;
+            int num_ = 0;  // note num, cc, or the CV input, if applicable
+            // T_MAX is none; T_CV follows it so that saved types keep their numbers
+            enum Type { T_CC, T_PRESSURE, T_NOTE, T_MAX, T_CV } type_ = T_MAX;
         } midi_;
 
         void reset() {
@@ -109,6 +115,7 @@ public:
             midi_.channel_ = 0;
             midi_.num_ = 0;
             midi_.type_ = Midi::T_MAX;
+            replace_ = false;
         }
 
         bool valid() const { return paramIdx_ >= 0 && midi_.type_ != Midi::T_MAX; }
@@ -116,6 +123,18 @@ public:
         void store(juce::XmlElement*);
         void recall(juce::XmlElement*);
     };
+
+    // Audio thread, each block before the plugin reads its parameters: puts each CV mapping's input, its
+    // last frame, on its parameter; a mapping whose jack is unpatched leaves the parameter alone. Skips the
+    // block while the panel or a preset holds the mappings.
+    void applyCv(const float* const* in, int channels, int n);
+    // Any thread but audio: ends parameter idx's CV, as its mapping goes
+    void clearCv(int idx);
+    // UI thread, each frame: Learn's mapping to a CV jack the audio thread saw move, if any
+    void serviceLearn();
+
+    // the generic jacks CV 1..CV n a plugin appends after its own, for the general panel's CV mappings
+    static void addCvJacks(BusesProperties& props, int n);
 
     // Any thread but audio: sends `midimsgs` on the MIDI out device; false if none is connected. Holds the
     // device lock while ALSA writes, so a reconnection cannot free the device mid-send.
@@ -211,6 +230,16 @@ private:
     std::atomic<bool> asyncActive_{ true };
 
     MidiAutomation lastLearn_;
+    void learnJack(int i);  // Learn: jack i drives the control it holds
+
+    // Learn on a patched CV jack: the audio thread notes each generic CV n jack's value when a control is
+    // armed, and flags the first to move by LEARN_MOVE (0.2 V) for serviceLearn
+    static constexpr float LEARN_MOVE = 0.04f;
+    bool cvJack_[numIn] = {};               // the generic jacks, CV 1..CV n
+    std::atomic<int> learnGen_{ 0 };        // bumped as Learn takes a control
+    std::atomic<int> learnJack_{ -1 };      // the jack that moved, for the UI thread
+    int seenLearnGen_ = -1;                 // audio thread
+    float learnRef_[numIn] = {};            // audio thread
 
     bool compactEditor_ = false;
 

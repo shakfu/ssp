@@ -56,7 +56,15 @@
       "A Play",
       "B Play",
       "A Back",
-      "B Back"
+      "B Back",
+      "CV 1",
+      "CV 2",
+      "CV 3",
+      "CV 4",
+      "CV 5",
+      "CV 6",
+      "CV 7",
+      "CV 8"
     ],
     "outputs": [
       "Out L",
@@ -128,7 +136,15 @@
       "Unused 8",
       "Amen CV",
       "Break CV",
-      "Sample CV"
+      "Sample CV",
+      "CV 1",
+      "CV 2",
+      "CV 3",
+      "CV 4",
+      "CV 5",
+      "CV 6",
+      "CV 7",
+      "CV 8"
     ],
     "outputs": [
       "Out L",
@@ -260,7 +276,15 @@
     "inputs": [
       "Cutoff CV",
       "Mod CV",
-      "Resonance CV"
+      "Resonance CV",
+      "CV 1",
+      "CV 2",
+      "CV 3",
+      "CV 4",
+      "CV 5",
+      "CV 6",
+      "CV 7",
+      "CV 8"
     ],
     "outputs": [
       "Out L",
@@ -297,7 +321,15 @@
       "Trig 1",
       "Trig 2",
       "Trig 3",
-      "Trig 4"
+      "Trig 4",
+      "CV 1",
+      "CV 2",
+      "CV 3",
+      "CV 4",
+      "CV 5",
+      "CV 6",
+      "CV 7",
+      "CV 8"
     ],
     "outputs": [
       "Out L",
@@ -427,7 +459,15 @@
   },
   "fsyn": {
     "inputs": [
-      "Gain CV"
+      "Gain CV",
+      "CV 1",
+      "CV 2",
+      "CV 3",
+      "CV 4",
+      "CV 5",
+      "CV 6",
+      "CV 7",
+      "CV 8"
     ],
     "outputs": [
       "Out L",
@@ -453,7 +493,15 @@
       "A Level",
       "B Level",
       "A Regen",
-      "B Regen"
+      "B Regen",
+      "CV 1",
+      "CV 2",
+      "CV 3",
+      "CV 4",
+      "CV 5",
+      "CV 6",
+      "CV 7",
+      "CV 8"
     ],
     "outputs": [
       "Out L",
@@ -484,7 +532,15 @@
   "gseq": {
     "inputs": [
       "Reset",
-      "Clock"
+      "Clock",
+      "CV 1",
+      "CV 2",
+      "CV 3",
+      "CV 4",
+      "CV 5",
+      "CV 6",
+      "CV 7",
+      "CV 8"
     ],
     "outputs": [
       "Gate 1",
@@ -603,7 +659,15 @@
       "B Reset",
       "A/B",
       "A Level",
-      "B Level"
+      "B Level",
+      "CV 1",
+      "CV 2",
+      "CV 3",
+      "CV 4",
+      "CV 5",
+      "CV 6",
+      "CV 7",
+      "CV 8"
     ],
     "outputs": [
       "Out L",
@@ -736,7 +800,13 @@
       "T4 Rate",
       "T4 Pos",
       "T4 Rec",
-      "T4 Cut"
+      "T4 Cut",
+      "CV 1",
+      "CV 2",
+      "CV 3",
+      "CV 4",
+      "CV 5",
+      "CV 6"
     ],
     "outputs": [
       "Out L",
@@ -1081,7 +1151,15 @@
       "B Gate",
       "A/B",
       "A Position",
-      "B Position"
+      "B Position",
+      "CV 1",
+      "CV 2",
+      "CV 3",
+      "CV 4",
+      "CV 5",
+      "CV 6",
+      "CV 7",
+      "CV 8"
     ],
     "outputs": [
       "Out L",

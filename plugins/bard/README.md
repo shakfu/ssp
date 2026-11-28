@@ -114,6 +114,7 @@ A book opens playing, at its resumed position. The screen shows each deck's shel
 | 10, 11 | `A Rate`, `B Rate` | V/oct on each deck's speed, within Rate's 0.5x to 2.5x |
 | 12, 13 | `A Play`, `B Play` | a rising edge above 2 V is Play |
 | 14, 15 | `A Back`, `B Back` | a rising edge above 2 V is Back |
+| 16-23 | `CV 1` to `CV 8` | assignable to any control in the general panel: [Using](../../docs/USING.md#cv-mappings) |
 
 | Out | Name | Carries |
 |-|-|-|

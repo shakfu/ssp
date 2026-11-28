@@ -103,6 +103,7 @@ PluginProcessor::BusesProperties PluginProcessor::getBusesProperties() {
     props.addBus(true, "A/B", AudioChannelSet::mono());
     for (auto* name : { "A Rate", "B Rate", "A Play", "B Play", "A Back", "B Back" })
         props.addBus(true, name, AudioChannelSet::mono());
+    addCvJacks(props, 8);  // CV 1-8, for the general panel's CV mappings
     for (auto* name : { "Out L", "Out R", "A Out", "B Out", "A Env", "B Env", "A Gate", "B Gate" })
         props.addBus(false, name, AudioChannelSet::mono());
     return props;

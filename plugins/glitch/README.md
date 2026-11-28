@@ -67,6 +67,7 @@ Pitch does not act on `dust` and `rhythm`.
 | 7 | `A/B` | added to A/B; 5 V spans the range |
 | 8, 9 | `A Level`, `B Level` | added to each deck's Level; 5 V spans the range |
 | 10, 11 | `A Regen`, `B Regen` | a rising edge above 2 V is Regen |
+| 12-19 | `CV 1` to `CV 8` | assignable to any control in the general panel: [Using](../../docs/USING.md#cv-mappings) |
 
 | Out | Name | Carries |
 |-|-|-|

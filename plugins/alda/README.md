@@ -49,7 +49,7 @@ upright-bass:
 | Audio in | n/a: `alda` reads no audio |
 | Audio out | n/a: `alda` makes no sound |
 | Encoders | fixed controls; `@pN` comments are ignored ([Controls](#controls)) |
-| CV in | n/a: In 3-8 are unused |
+| CV in | In 3-8, mapped to any control in the general panel ([Using](../../docs/USING.md#cv-mappings)) |
 | CV out | parts 1-4: pitch on Out 5-8, 1 V/oct ([Inputs and outputs](#inputs-and-outputs)) |
 | Gates and triggers | parts 1-4: gates on Out 1-4; In 1 resets the loop |
 | MIDI in | `# @clock midi`: clock and transport only ([Clock](#clock)) |

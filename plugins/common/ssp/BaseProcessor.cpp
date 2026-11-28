@@ -23,6 +23,8 @@ BaseProcessor::BaseProcessor(const juce::AudioProcessor::BusesProperties& ioLayo
                              juce::AudioProcessorValueTreeState::ParameterLayout pl)
     : AudioProcessor(ioLayouts), apvts(*this, nullptr, "state", std::move(pl)) {
     addListener(this);
+    for (int b = 0; b < getBusCount(true) && b < int(numIn); b++)
+        cvJack_[b] = getBus(true, b)->getName().startsWith("CV ");  // each bus is one mono jack
 }
 
 BaseProcessor::~BaseProcessor() {
@@ -83,6 +85,7 @@ void BaseProcessor::MidiAutomation::store(juce::XmlElement* xml) {
     xml->setAttribute("midi.channel", midi_.channel_);
     xml->setAttribute("midi.num", midi_.num_);
     xml->setAttribute("midi.type", midi_.type_);
+    if (replace_) xml->setAttribute("cv.replace", true);
 }
 
 void BaseProcessor::MidiAutomation::recall(juce::XmlElement* xml) {
@@ -92,6 +95,7 @@ void BaseProcessor::MidiAutomation::recall(juce::XmlElement* xml) {
     midi_.channel_ = xml->getIntAttribute("midi.channel", 0);
     midi_.num_ = xml->getIntAttribute("midi.num", -1);
     midi_.type_ = static_cast<Midi::Type>(xml->getIntAttribute("midi.type", Midi::T_MAX));
+    replace_ = xml->getBoolAttribute("cv.replace", false);
 }
 
 static const char* MIDI_TAG_IN_DEV = "MIDI_IN";
@@ -109,6 +113,7 @@ void BaseProcessor::midiFromXml(juce::XmlElement* xml) {
     noteInput_ = xml->getBoolAttribute(MIDI_TAG_NOTE_INPUT, false);
 
     std::lock_guard<std::recursive_mutex> lock(midiAutomationLock_);
+    for (auto& a : midiAutomation_) clearCv(a.first);
     midiAutomation_.clear();
     auto amXml = xml->getChildByName("Automation");
     if (amXml) {
@@ -245,6 +250,69 @@ void BaseProcessor::setStateInformation(const void* data, int sizeInBytes) {
 
 void BaseProcessor::onInputChanged(unsigned i, bool b) {
     if (i < numIn) inputEnabled[i] = b;
+    // Learn: patching a jack maps it to the control last moved
+    if (b && midiLearn_) learnJack(int(i));
+}
+
+void BaseProcessor::serviceLearn() {
+    int i = learnJack_.exchange(-1);
+    if (i >= 0 && midiLearn_) learnJack(i);
+}
+
+void BaseProcessor::learnJack(int i) {
+    if (i < 0 || i >= getTotalNumInputChannels()) return;
+    std::lock_guard<std::recursive_mutex> lock(midiAutomationLock_);
+    int idx = lastLearn_.paramIdx_;
+    if (idx < 0 || idx >= getParameters().size() || !dynamic_cast<BaseFloatParameter*>(getParameters()[idx])) return;
+    MidiAutomation a;
+    a.paramIdx_ = idx;
+    a.midi_.type_ = MidiAutomation::Midi::T_CV;
+    a.midi_.num_ = i;
+    midiAutomation_[idx] = a;
+    lastLearn_.reset();
+}
+
+void BaseProcessor::applyCv(const float* const* in, int channels, int n) {
+    if (n <= 0) return;
+    // Learn on a jack already patched: the first generic CV jack to move from where it was as the control armed
+    if (midiLearn_ && lastLearn_.paramIdx_ >= 0 && learnJack_.load(std::memory_order_relaxed) < 0) {
+        int gen = learnGen_.load(std::memory_order_relaxed);
+        bool fresh = gen != seenLearnGen_;
+        seenLearnGen_ = gen;
+        for (int i = 0; i < channels && i < int(numIn); i++) {
+            float v = in[i][n - 1];
+            if (fresh || !cvJack_[i] || !inputEnabled[i]) {
+                learnRef_[i] = v;
+            } else if (std::fabs(v - learnRef_[i]) > LEARN_MOVE) {
+                learnJack_.store(i, std::memory_order_relaxed);
+                break;
+            }
+        }
+    }
+    std::unique_lock<std::recursive_mutex> lock(midiAutomationLock_, std::try_to_lock);
+    if (!lock.owns_lock()) return;  // the last block's CV holds
+    auto& params = getParameters();
+    for (auto& [idx, a] : midiAutomation_) {
+        if (a.midi_.type_ != MidiAutomation::Midi::T_CV || idx >= params.size()) continue;
+        auto* p = dynamic_cast<BaseFloatParameter*>(params[idx]);
+        if (p == nullptr) continue;
+        int jack = a.midi_.num_;
+        if (jack < 0 || jack >= channels || !isInputEnabled(unsigned(jack))) {
+            p->clearCv();
+            continue;
+        }
+        p->setCv(in[jack][n - 1] * a.scale_ + a.offset_, a.replace_);
+    }
+}
+
+void BaseProcessor::clearCv(int idx) {
+    auto& params = getParameters();
+    if (idx < 0 || idx >= params.size()) return;
+    if (auto* p = dynamic_cast<BaseFloatParameter*>(params[idx])) p->clearCv();
+}
+
+void BaseProcessor::addCvJacks(BusesProperties& props, int n) {
+    for (int k = 1; k <= n; k++) props.addBus(true, "CV " + juce::String(k), juce::AudioChannelSet::mono());
 }
 
 void BaseProcessor::onOutputChanged(unsigned i, bool b) {
@@ -465,6 +533,7 @@ void BaseProcessor::handleMidi(const juce::MidiMessage& msg) {
                         m.num_ = msg.getControllerNumber();
                         m.channel_ = msg.getChannel();
 
+                        clearCv(lastLearn_.paramIdx_);  // a CV mapping it replaces
                         midiAutomation_[lastLearn_.paramIdx_] = lastLearn_;
                         lastLearn_.reset();
                     }
@@ -544,6 +613,7 @@ void BaseProcessor::audioProcessorParameterChanged(AudioProcessor* processor, in
     assert(processor == this);
     if (midiLearn_) {
         lastLearn_.paramIdx_ = parameterIndex;
+        learnGen_.fetch_add(1, std::memory_order_relaxed);
         return;
     }
 

@@ -171,6 +171,7 @@ Press TRK+ after the last track.
 | In 4, 8, 12, 16 | T1-T4 Pos | moves the track's loop 1 s per volt, keeping its length. It stops at 0 s and at the buffer end |
 | In 5, 9, 13, 17 | T1-T4 Rec | gate. The track records while the gate is above 2.5 V, as well as when rec is on |
 | In 6, 10, 14, 18 | T1-T4 Cut | trigger. The track jumps to its loop start on each rising edge above 2 V; it must fall below 1 V before the next |
+| In 19-24 | CV 1-6 | assignable to any control in the general panel: [Using](../../docs/USING.md#cv-mappings). On a linked track, map the leader's control: the follower copies it |
 
 | Output | Name | Signal |
 |-|-|-|
@@ -237,8 +238,8 @@ Pages 1-3 hold the everyday controls. Pages 4-8 set softcut's crossfade and filt
 | Parameter | Range | Default | Step (fine) | What it does |
 |-|-|-|-|-|
 | rate | -4 to 4 | T1 1, T2 -0.5, T3 2, T4 0.5 | 0.05 (0.001) | playback speed and direction; 2 is an octave up, negative is reverse |
-| start | 0 to 43 s | 0 | 1 (0.01) | loop start |
-| end | 0 to 43 s | 4 | 1 (0.01) | loop end. Ignored while the track is synced |
+| start | 0 to 43 s | 0 | 0.1 (0.001) | loop start |
+| end | 0 to 43 s | 4 | 0.1 (0.001) | loop end. Ignored while the track is synced |
 | level | 0 to 1 | T1 0.8, others 0.6 | 0.1 (0.01) | output level |
 | rec level | 0 to 1 | 1 | 0.1 (0.01) | level of new material when recording |
 | pre level | 0 to 1 | 0.5 | 0.1 (0.01) | level of old material kept when recording: 0 replaces, 1 overdubs |

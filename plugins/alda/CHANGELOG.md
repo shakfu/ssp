@@ -2,6 +2,10 @@
 
 alda follows [semantic versioning](https://semver.org). The version is set in `CMakeLists.txt` (`project(ALDA VERSION ...)`).
 
+## [Unreleased]
+
+- In 3-8 can drive any control, Transpose and Tempo included, through a CV mapping in the general panel.
+
 ## [0.1.2] - 2026-10-31
 
 - Pressing an encoder returns a control to neutral; it went to the start of the range.

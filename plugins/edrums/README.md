@@ -75,6 +75,7 @@ The screen shows each track's steps. Hits are lit and the next step is outlined.
 | 1 | `Clock` | a rising edge above 2 V steps each track at its Rate |
 | 2 | `Reset` | a rising edge returns every track to step 1; a clock on the same sample plays step 1 |
 | 3-6 | `Trig 1` to `Trig 4` | a rising edge above 2 V fires the track's drum at once, as buttons 1 to 4 do |
+| 7-14 | `CV 1` to `CV 8` | assignable to any control in the general panel: [Using](../../docs/USING.md#cv-mappings) |
 
 | Out | Name | Carries |
 |-|-|-|

@@ -64,6 +64,7 @@ AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLa
 PluginProcessor::BusesProperties PluginProcessor::getBusesProperties() {
     BusesProperties props;
     for (auto* name : { "Cutoff CV", "Mod CV", "Resonance CV" }) props.addBus(true, name, AudioChannelSet::mono());
+    addCvJacks(props, 8);  // CV 1-8, for the general panel's CV mappings
     for (auto* name : { "Out L", "Out R" }) props.addBus(false, name, AudioChannelSet::mono());
     return props;
 }

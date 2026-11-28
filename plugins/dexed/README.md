@@ -87,6 +87,7 @@ The status panel shows the cartridge, the voice's number and name, notes playing
 | In 1 | `Cutoff CV` | adds to Cutoff; 1.0 (5 V) is the full range. Cutoff defaults to 1.0, fully open, so lower it to give positive CV room |
 | In 2 | `Mod CV` | the mod wheel, 0 to 1.0 (5 V); the higher of this and CC1 applies |
 | In 3 | `Resonance CV` | adds to Resonance; 1.0 (5 V) is the full range |
+| In 4-11 | `CV 1` to `CV 8` | assignable to any control in the general panel: [Using](../../docs/USING.md#cv-mappings) |
 | Out 1, 2 | `Out L`, `Out R` | the synth, mono, on both |
 
 CV is read once per block.

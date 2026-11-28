@@ -2,6 +2,10 @@
 
 gseq follows [semantic versioning](https://semver.org). The version is set in `CMakeLists.txt` (`project(GSEQ VERSION ...)`).
 
+## [Unreleased]
+
+- In 3-10 `CV 1` to `CV 8`: generic jacks that any control can be mapped to in the general panel, appended so that presets keep their jacks.
+
 ## [0.2.0] - 2026-10-31
 
 - Roll mode: encoders 1 and 2 move the cursor by pitch and by step, and pressing either adds or removes a note. A note stays in the cell where it was made; encoder 1 used to carry it along, so a note could not be added and left. Velocity moves to encoder 3 held, by 5.

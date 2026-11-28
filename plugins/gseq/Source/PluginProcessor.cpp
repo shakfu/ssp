@@ -68,6 +68,7 @@ AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLa
 PluginProcessor::BusesProperties PluginProcessor::getBusesProperties() {
     BusesProperties props;
     for (auto* name : { "Reset", "Clock" }) props.addBus(true, name, AudioChannelSet::mono());
+    addCvJacks(props, 8);  // CV 1-8, for the general panel's CV mappings
     for (const char* kind : { "Gate ", "CV ", "Vel " })
         for (int k = 1; k <= GseqEngine::VOICES; k++) props.addBus(false, kind + String(k), AudioChannelSet::mono());
     return props;

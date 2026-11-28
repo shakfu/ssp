@@ -1,6 +1,7 @@
 #pragma once
 
 
+#include <atomic>
 #include <cmath>
 #include <limits>
 
@@ -9,21 +10,6 @@
 #include "SSP.h"
 
 namespace ssp {
-
-// p's value in its own range
-inline float value(const juce::RangedAudioParameter& p) {
-    return p.convertFrom0to1(p.getValue());
-}
-// rounded, for choice and integer parameters
-inline int whole(const juce::RangedAudioParameter& p) {
-    return int(std::lround(value(p)));
-}
-// Sets p to v, in its own range, as one gesture, as a control does: the host records it as an edit.
-inline void setParam(juce::RangedAudioParameter& p, float v) {
-    p.beginChangeGesture();
-    p.setValueNotifyingHost(p.convertTo0to1(v));
-    p.endChangeGesture();
-}
 
 // A parameter whose value the plugin moves without changing the parameter, as CV does. Controls
 // draw the moved value beside the parameter's own.
@@ -49,6 +35,29 @@ public:
                                     defaultValue),
           valueCallback_(callback) {}
 
+    // Audio thread, each block: the CV a mapping in the general panel applies, normalised, added to the value
+    // or in its place. clearCv() returns the parameter to its value alone.
+    void setCv(float v, bool replace) {
+        cvReplace_.store(replace, std::memory_order_relaxed);
+        if (std::isnan(cv_.exchange(v, std::memory_order_relaxed))) cvActive_.fetch_add(1, std::memory_order_relaxed);
+    }
+    void clearCv() {
+        if (!std::isnan(cv_.exchange(std::numeric_limits<float>::quiet_NaN(), std::memory_order_relaxed)))
+            cvActive_.fetch_sub(1, std::memory_order_relaxed);
+    }
+    ~BaseFloatParameter() override { clearCv(); }
+    // any parameter of this plugin with CV, so that ssp::value() can skip the lookup while none has
+    static bool anyCv() { return cvActive_.load(std::memory_order_relaxed) > 0; }
+    bool hasCv() const { return !std::isnan(cv_.load(std::memory_order_relaxed)); }
+    // Any thread: the value as the plugin plays it, normalised: getValue() with the mapping's CV, if any
+    float effective() const {
+        float value = convertTo0to1(get());  // AudioParameterFloat's getValue(), which it keeps private
+        float cv = cv_.load(std::memory_order_relaxed);
+        if (std::isnan(cv)) return value;
+        float v = cvReplace_.load(std::memory_order_relaxed) ? cv : value + cv;
+        return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
+    }
+
 protected:
     void valueChanged(float newValue) override {
         if (valueCallback_) valueCallback_(paramID, newValue);
@@ -57,6 +66,9 @@ protected:
 private:
     //    unsigned PID_;
     ParamCallback valueCallback_;
+    std::atomic<float> cv_{ std::numeric_limits<float>::quiet_NaN() };
+    std::atomic<bool> cvReplace_{ false };
+    static inline std::atomic<int> cvActive_{ 0 };  // per plugin binary: each links its own copy
 };
 
 // A float parameter whose moved value, in its own range, comes from the plugin once it calls movedBy();
@@ -111,5 +123,22 @@ protected:
 private:
     ParamCallback valueCallback_;
 };
+
+// p's value in its own range, as the plugin plays it: with a CV mapping's CV, for a float parameter
+inline float value(const juce::RangedAudioParameter& p) {
+    if (BaseFloatParameter::anyCv())
+        if (auto* f = dynamic_cast<const BaseFloatParameter*>(&p)) return f->convertFrom0to1(f->effective());
+    return p.convertFrom0to1(p.getValue());
+}
+// rounded, for choice and integer parameters
+inline int whole(const juce::RangedAudioParameter& p) {
+    return int(std::lround(value(p)));
+}
+// Sets p to v, in its own range, as one gesture, as a control does: the host records it as an edit.
+inline void setParam(juce::RangedAudioParameter& p, float v) {
+    p.beginChangeGesture();
+    p.setValueNotifyingHost(p.convertTo0to1(v));
+    p.endChangeGesture();
+}
 
 }  // namespace ssp

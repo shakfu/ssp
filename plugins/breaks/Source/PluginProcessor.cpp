@@ -75,6 +75,7 @@ PluginProcessor::BusesProperties PluginProcessor::getBusesProperties() {
     for (auto* name : { "Clock", "Tap", "Mode", "Mult", "Bank", "Play", "Unused 7", "Unused 8", "Amen CV", "Break CV",
                         "Sample CV" })
         props.addBus(true, name, AudioChannelSet::mono());
+    addCvJacks(props, 8);  // CV 1-8, for the general panel's CV mappings
     for (auto* name : { "Out L", "Out R", "Trig", "Clock Out" }) props.addBus(false, name, AudioChannelSet::mono());
     return props;
 }

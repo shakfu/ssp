@@ -134,6 +134,7 @@ The hardware's Mult and Bank buttons are Clock Out and `PG-`/`PG+`. The firmware
 | 9 | Amen CV | | |
 | 10 | Break CV | | |
 | 11 | Sample CV | | |
+| 12-19 | `CV 1` to `CV 8`: assignable to any control in the general panel, [Using](../../docs/USING.md#cv-mappings) | | |
 
 Inputs 1-8 are triggers and the CVs start at input 9, the layout the repository's presets use. Notes:
 

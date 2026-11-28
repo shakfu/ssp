@@ -50,6 +50,7 @@ void SystemMiniEditor::drawView(Graphics& g) {
         drawLabel(g, "Param", 0);
         drawLabel(g, "Scale", 1);
         drawLabel(g, "Offset", 2);
+        drawLabel(g, "CV +/=", 3);
     } else {
         drawLabel(g, "Channel", 0);
         drawLabel(g, "Midi In", 1);
@@ -69,6 +70,10 @@ void SystemMiniEditor::drawView(Graphics& g) {
     int xnum = xtype + (3 * fh);
     int xscale = xnum + (3 * fh);
 
+    if (learnLine().isNotEmpty()) {
+        g.setColour(Colours::yellow);
+        g.drawSingleLineText(learnLine(), xparam, fh * 2);
+    }
     g.setColour(Colours::red);
     g.drawSingleLineText("Parameter", xparam, y);
     g.drawSingleLineText(String("Ch"), xch, y);
@@ -109,12 +114,18 @@ void SystemMiniEditor::drawView(Graphics& g) {
             case BaseProcessor::MidiAutomation::Midi::T_CC: type = "CC"; break;
             case BaseProcessor::MidiAutomation::Midi::T_NOTE: type = "Note"; break;
             case BaseProcessor::MidiAutomation::Midi::T_PRESSURE: type = "CHP"; break;
+            case BaseProcessor::MidiAutomation::Midi::T_CV: type = a.replace_ ? "CV=" : "CV+"; break;
             default: break;
         }
+        // a CV mapping names its jack where a MIDI one shows its channel, and numbers it from 1
+        bool cv = a.midi_.type_ == BaseProcessor::MidiAutomation::Midi::T_CV;
+        auto* bus = cv ? baseProcessor_->getBus(true, a.midi_.num_) : nullptr;
+        String ch = cv ? (bus ? bus->getName().substring(0, 8) : String("-")) : String(a.midi_.channel_);
+        int num = cv ? a.midi_.num_ + 1 : a.midi_.num_;
         g.drawSingleLineText(p->getName(40), xparam, y);
-        g.drawSingleLineText(String(a.midi_.channel_), xch, y);
+        g.drawSingleLineText(ch, xch, y);
         g.drawSingleLineText(type, xtype, y);
-        g.drawSingleLineText(String(a.midi_.num_), xnum, y);
+        g.drawSingleLineText(String(num), xnum, y);
         String scaling = String("x ") + String(a.scale_, 2, false) + " + " + String(a.offset_, 2, false);
         g.drawSingleLineText(scaling, xscale, y);
 

@@ -6,6 +6,8 @@ The version is set in `CMakeLists.txt` (`project(PSTRETCH VERSION ...)`) and sho
 
 ## [Unreleased]
 
+- In 14-21 `CV 1` to `CV 8`: generic jacks that any control can be mapped to in the general panel, appended so that presets keep their jacks.
+
 - In 12 `A Position` and In 13 `B Position` add to each deck's Position in file mode, with an orange mark; appended after A/B so that presets keep their jacks. A Position change now settles when it stays within a step for 60 ms; it had to stay exactly equal, which a CV never does.
 
 - Stretch, Pitch, Mix and A/B show an orange mark where their CV moves them, and the moved value; Stretch, Diffuse and Tone also show the modulation while it targets them. See [Using](../../docs/USING.md#buttons).
