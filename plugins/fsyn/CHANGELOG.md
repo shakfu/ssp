@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.0] - 2026-11-29
 
 - Gain shows an orange mark where Gain CV moves it.
 

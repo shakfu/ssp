@@ -4,7 +4,7 @@ bard follows [semantic versioning](https://semver.org). Until 1.0.0, a minor ver
 
 The version is set in `CMakeLists.txt` (`project(BARD VERSION ...)`) and shown at the top right of the screen.
 
-## [Unreleased]
+## [0.2.0] - 2026-11-29
 
 - In 16-23 `CV 1` to `CV 8`: generic jacks that any control can be mapped to in the general panel, appended so that presets keep their jacks.
 

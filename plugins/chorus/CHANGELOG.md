@@ -4,7 +4,7 @@ chorus follows [semantic versioning](https://semver.org). Until 1.0.0, a minor v
 
 The version is set in `CMakeLists.txt` (`project(CHORUS VERSION ...)`) and shown at the top right of the screen.
 
-## [Unreleased]
+## [0.1.1] - 2026-11-29
 
 - Every control shows an orange mark where its CV moves it, and the moved value. See [Using](../../docs/USING.md#buttons).
 

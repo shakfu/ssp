@@ -2,7 +2,7 @@
 
 gseq follows [semantic versioning](https://semver.org). The version is set in `CMakeLists.txt` (`project(GSEQ VERSION ...)`).
 
-## [Unreleased]
+## [0.3.0] - 2026-11-29
 
 - In 3-10 `CV 1` to `CV 8`: generic jacks that any control can be mapped to in the general panel, appended so that presets keep their jacks.
 

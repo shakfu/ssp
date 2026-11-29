@@ -4,7 +4,7 @@ dexed follows [semantic versioning](https://semver.org). Until 1.0.0, a minor ve
 
 The version is set in `CMakeLists.txt` (`project(DEXED VERSION ...)`) and shown at the top right of the screen.
 
-## [Unreleased]
+## [0.2.0] - 2026-11-29
 
 - In 4-11 `CV 1` to `CV 8`: generic jacks that any control can be mapped to in the general panel, appended so that presets keep their jacks.
 

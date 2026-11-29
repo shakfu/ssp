@@ -4,7 +4,7 @@ csound follows [semantic versioning](https://semver.org). Until 1.0.0, a minor v
 
 The version is set in `CMakeLists.txt` (`project(CSOUND VERSION ...)`) and shown at the top right of the screen.
 
-## [Unreleased]
+## [0.4.0] - 2026-11-29
 
 - MIDI controllers, pitch bend, aftertouch and program change reach the orchestra; only notes did. Each message keeps its channel, so channel n starts `instr n` unless `massign` says otherwise. Notes all arrived on channel 1, so an orchestra without `massign` that played `instr 1` from any channel now plays it from channel 1 only. The built-in orchestra and the examples use `massign 0` and are unchanged. Program change and channel pressure go to Csound as two bytes: a third, zero byte would read as a second message under running status.
 

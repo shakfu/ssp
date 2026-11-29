@@ -4,7 +4,7 @@ edrums follows [semantic versioning](https://semver.org). Until 1.0.0, a minor v
 
 The version is set in `CMakeLists.txt` (`project(EDRUMS VERSION ...)`) and shown at the top right of the screen.
 
-## [Unreleased]
+## [0.3.0] - 2026-11-29
 
 - In 7-14 `CV 1` to `CV 8`: generic jacks that any control can be mapped to in the general panel, appended so that presets keep their jacks.
 

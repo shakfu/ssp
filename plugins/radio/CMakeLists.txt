@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.15)
-project(RADIO VERSION 0.1.1)
+project(RADIO VERSION 0.2.0)
 
 include_directories("${PROJECT_SOURCE_DIR}/../common")
 

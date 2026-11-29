@@ -4,7 +4,7 @@ sfct follows [semantic versioning](https://semver.org). Until 1.0.0, a minor ver
 
 The version is set in `CMakeLists.txt` (`project(SFCT VERSION ...)`) and shown at the top right of the screen.
 
-## [Unreleased]
+## [0.3.0] - 2026-11-29
 
 - Start and End step 0.1 s, or 1 ms while the encoder is pressed; they stepped 1 s, or 10 ms.
 

@@ -2,7 +2,7 @@
 
 brks follows [semantic versioning](https://semver.org). The version is set in `CMakeLists.txt` (`project(BREAKS VERSION ...)`).
 
-## [Unreleased]
+## [0.2.0] - 2026-11-29
 
 - In 12-19 `CV 1` to `CV 8`: generic jacks that any control can be mapped to in the general panel, appended so that presets keep their jacks.
 

@@ -13,7 +13,7 @@ typedef struct CSOUND_ CSOUND;
 namespace csnd {
 
 // Runs a Csound orchestra (.csd). The orchestra keeps its own ksmps and channel counts; the host sets
-// the sample rate. Controls arrive as channels "p1".."p8" (chnget), audio as inch 1..8 or ins, and
+// the sample rate. Controls arrive as channels "p1".."p16" (chnget), audio as inch 1..8 or ins, and
 // MIDI through Csound's standard MIDI opcodes (massign, notnum, veloc, ...). A block evaluated beside
 // the program goes to the running instance: score events inside <CsScore>, orchestra code elsewhere.
 class CsoundEngine : public ssp::engine::ScriptEngine {
