@@ -1,6 +1,7 @@
 #include "BaseProcessor.h"
 
 #include <assert.h>
+#include <cstdlib>
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_core/juce_core.h>
 
@@ -14,6 +15,11 @@ static constexpr bool defIOState = true;
 // linux etc
 static constexpr bool defIOState = false;
 #endif
+
+// The CCs the MIDI spec leaves undefined, taken in autoCcOrder(), or else parameter, order
+static constexpr int AUTO_CC[] = { 14,  15,  16,  17,  18,  19,  20,  21,  22,  23,  24,  25,  26,  27,  28,
+                                   29,  30,  31,  102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113,
+                                   114, 115, 116, 117, 118, 119, 85,  86,  87,  88,  89,  90,  3,   9 };
 
 static constexpr int MIDI_CHECK_FREQ = 5;
 static constexpr int MIDI_CHECK_SLEEP_MS = 100;
@@ -138,6 +144,17 @@ void BaseProcessor::midiToXml(juce::XmlElement* xml) {
 
     auto amXml = xml->createNewChildElement("Automation");
     std::lock_guard<std::recursive_mutex> lock(midiAutomationLock_);
+    // for docs/cc-map.md, read by test_engine_plugins.py; never in a preset
+    if (std::getenv("SSP_CC_TABLE") != nullptr) {
+        auto ccXml = xml->createNewChildElement("AutoCC");
+        ccXml->setAttribute("controls", getParameters().size());
+        auto& params = autoCcParams();
+        for (size_t k = 0; k < params.size(); k++) {
+            auto c = ccXml->createNewChildElement("CC");
+            c->setAttribute("cc", AUTO_CC[k]);
+            c->setAttribute("name", getParameters()[params[k]]->getName(64));
+        }
+    }
     for (auto& ap : midiAutomation_) {
         auto& a = ap.second;
         if (a.paramIdx_ != -1) {
@@ -492,6 +509,38 @@ bool BaseProcessor::sendMidiMessagesNow(const juce::MidiBuffer& midimsgs) {
 }
 
 
+// MIDI input thread or a preset save, under midiAutomationLock_: autoCcOrder() resolved to indices, once
+const std::vector<int>& BaseProcessor::autoCcParams() {
+    if (autoCcReady_) return autoCcParams_;
+    autoCcReady_ = true;
+    if (!autoMapCc()) return autoCcParams_;
+    auto& params = getParameters();
+    auto order = autoCcOrder();
+    constexpr int n = int(sizeof AUTO_CC / sizeof AUTO_CC[0]);
+    if (order.empty()) {
+        for (int i = 0; i < params.size() && i < n; i++) autoCcParams_.push_back(i);
+        return autoCcParams_;
+    }
+    for (auto& id : order) {
+        if (int(autoCcParams_.size()) == n) break;
+        int i = 0;
+        while (i < params.size() && !(dynamic_cast<juce::AudioProcessorParameterWithID*>(params[i]) &&
+                                      static_cast<juce::AudioProcessorParameterWithID*>(params[i])->paramID == id))
+            i++;
+        jassert(i < params.size());  // autoCcOrder() names a parameter the plugin lacks
+        if (i < params.size()) autoCcParams_.push_back(i);
+    }
+    return autoCcParams_;
+}
+
+int BaseProcessor::autoCcParam(int cc) {
+    std::lock_guard<std::recursive_mutex> lock(midiAutomationLock_);
+    auto& params = autoCcParams();
+    for (size_t k = 0; k < params.size(); k++)
+        if (AUTO_CC[k] == cc) return params[k];
+    return -1;
+}
+
 void BaseProcessor::automateParam(int idx, const MidiAutomation& a, const juce::MidiMessage& msg) {
     auto& plist = getParameters();
     if (idx < plist.size()) {
@@ -500,6 +549,8 @@ void BaseProcessor::automateParam(int idx, const MidiAutomation& a, const juce::
         float val = p->getValue();
         if (msg.isController()) {
             val = float(msg.getControllerValue()) / 127.0f;
+        } else if (msg.isChannelPressure()) {
+            val = float(msg.getChannelPressureValue()) / 127.0f;
         } else if (msg.isNoteOn()) {
             val = msg.getFloatVelocity();
         } else if (msg.isNoteOff()) {
@@ -522,33 +573,51 @@ void BaseProcessor::handleMidi(const juce::MidiMessage& msg) {
         midiMessageInput(msg);
     }
 
-    if (msg.isController() || msg.isNoteOnOrOff()) {
+    if (msg.isController() || msg.isNoteOnOrOff() || msg.isChannelPressure()) {
         if (midiChannel_ == 0 || msg.getChannel() == midiChannel_) {
+            using M = MidiAutomation::Midi;
             std::lock_guard<std::recursive_mutex> lock(midiAutomationLock_);
-            if (midiLearn_) {
-                if (lastLearn_.paramIdx_ >= 0) {
-                    if (msg.isController()) {
-                        auto& m = lastLearn_.midi_;
-                        m.type_ = MidiAutomation::Midi::T_CC;
-                        m.num_ = msg.getControllerNumber();
-                        m.channel_ = msg.getChannel();
-
-                        clearCv(lastLearn_.paramIdx_);  // a CV mapping it replaces
-                        midiAutomation_[lastLearn_.paramIdx_] = lastLearn_;
-                        lastLearn_.reset();
-                    }
+            if (midiLearn_ && lastLearn_.paramIdx_ >= 0 && !msg.isNoteOff()) {
+                auto& m = lastLearn_.midi_;
+                if (msg.isController()) {
+                    m.type_ = M::T_CC;
+                    m.num_ = msg.getControllerNumber();
+                } else if (msg.isNoteOn()) {
+                    m.type_ = M::T_NOTE;
+                    m.num_ = msg.getNoteNumber();
+                } else {
+                    m.type_ = M::T_PRESSURE;
+                    m.num_ = 0;
                 }
+                m.channel_ = msg.getChannel();
+
+                clearCv(lastLearn_.paramIdx_);  // a CV mapping it replaces
+                midiAutomation_[lastLearn_.paramIdx_] = lastLearn_;
+                lastLearn_.reset();
             }
 
+            bool mappedCc = false;
             for (auto& ap : midiAutomation_) {
                 auto& a = ap.second;
-                if ((msg.isController() && a.midi_.type_ == MidiAutomation::Midi::T_CC) &&
-                    (msg.getControllerNumber() == a.midi_.num_)) {
-                    automateParam(a.paramIdx_, a, msg);
-                } else if ((msg.isNoteOnOrOff() && a.midi_.type_ == MidiAutomation::Midi::T_NOTE) &&
-                           (msg.getNoteNumber() == a.midi_.num_)) {
-                    automateParam(a.paramIdx_, a, msg);
+                // channel 0: any, as a hand-written preset may hold
+                if (a.midi_.channel_ != 0 && a.midi_.channel_ != msg.getChannel()) continue;
+                bool hit = false;
+                switch (a.midi_.type_) {
+                    case M::T_CC:
+                        hit = msg.isController() && msg.getControllerNumber() == a.midi_.num_;
+                        mappedCc = mappedCc || hit;
+                        break;
+                    case M::T_NOTE: hit = msg.isNoteOnOrOff() && msg.getNoteNumber() == a.midi_.num_; break;
+                    case M::T_PRESSURE: hit = msg.isChannelPressure(); break;
+                    default: break;
                 }
+                if (hit) automateParam(a.paramIdx_, a, msg);
+            }
+
+            // not while Learn is on: moving a parameter would arm it
+            if (msg.isController() && !mappedCc && !midiLearn_ && autoMapCc()) {
+                int idx = autoCcParam(msg.getControllerNumber());
+                if (idx >= 0 && midiAutomation_.count(idx) == 0) automateParam(idx, MidiAutomation(), msg);
             }
 
             if (noteInput_ && msg.isNoteOnOrOff()) {

@@ -79,6 +79,14 @@ public:
     // Notes also reach midiNoteInput, so a plugin overrides one of the two for notes.
     virtual void midiMessageInput(const juce::MidiMessage&) { ; }
 
+    // A CC that no mapping takes moves the parameter autoCcParam() gives it, unless a mapping holds that
+    // parameter. False for a plugin whose engine reads CCs itself.
+    virtual bool autoMapCc() const { return true; }
+    // The parameter ids that take the default CCs, in order; empty for parameter index order
+    virtual std::vector<juce::String> autoCcOrder() const { return {}; }
+    // the parameter that CC cc moves when unmapped, or -1
+    int autoCcParam(int cc);
+
     void midiChannel(unsigned ch) { midiChannel_ = ch; }
     int midiChannel() const { return midiChannel_; }
 
@@ -230,6 +238,9 @@ private:
     std::atomic<bool> asyncActive_{ true };
 
     MidiAutomation lastLearn_;
+    std::vector<int> autoCcParams_;  // the parameter each default CC moves, in AUTO_CC order; under the lock
+    bool autoCcReady_ = false;
+    const std::vector<int>& autoCcParams();
     void learnJack(int i);  // Learn: jack i drives the control it holds
 
     // Learn on a patched CV jack: the audio thread notes each generic CV n jack's value when a control is

@@ -66,6 +66,8 @@ Button numbers refer to the [Buttons](#buttons) table.
 | RS (CLR), held | clear (see [Clear](#clear)) |
 | RS + LS | the general panel (MIDI, see [Using](../../docs/USING.md#the-general-panel)) |
 
+Without a mapping, CC 14-24, 25-31 and 102-105, 106-116, and 117-119, 85-90, 3 and 9 drive tracks 1-4: On, Play, Rec, Cut, Rate, Start, End, Level, Pre Lvl, LPF and LP of each track's L voice. See [docs/cc-map.md](../../docs/cc-map.md).
+
 The header shows the track, the side, the page and its name, for example `Track 2 R 5/8 filter`. The pages are listed in [Voice pages](#voice-pages).
 
 A held button acts as soon as it has been held long enough, without waiting for release. Clear is the exception: it acts on release.

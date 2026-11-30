@@ -82,6 +82,8 @@ public:
 
     AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
+    // the default CCs: each track's leader voice, 11 controls each, so all four tracks are reachable
+    std::vector<String> autoCcOrder() const override;
 
     static constexpr unsigned VOICES = sfct::VOICES;
     static constexpr unsigned PAIRS = sfct::TRACKS;

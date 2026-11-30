@@ -4,6 +4,10 @@ sfct follows [semantic versioning](https://semver.org). Until 1.0.0, a minor ver
 
 The version is set in `CMakeLists.txt` (`project(SFCT VERSION ...)`) and shown at the top right of the screen.
 
+## [Unreleased]
+
+- Default MIDI CCs reach all four tracks: 11 controls of each track's L voice. In parameter order, the 44 CCs reached only track 1, half of them on setup controls and on its R voice, which a link copies anyway.
+
 ## [0.3.0] - 2026-11-29
 
 - Start and End step 0.1 s, or 1 ms while the encoder is pressed; they stepped 1 s, or 10 ms.

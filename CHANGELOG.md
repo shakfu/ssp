@@ -4,6 +4,12 @@ Changes to the build, tools and presets. Each plugin keeps its own changelog in 
 
 ## [Unreleased]
 
+### Plugins
+
+- A CC with no mapping moves a control by default: controls 1-44 take the 44 CCs the MIDI spec leaves undefined (14-31, 102-119, 85-90, 3, 9). Undefined CCs over a contiguous range, so a keyboard's mod wheel, volume or sustain moves nothing. A plugin can give its own order: `sfct` gives each of its four tracks 11 controls. A mapping overrides the default for its control and its CC. `prdt` and `csnd` opt out, as a program can read any CC; `dexd` and `fsyn` read only defined CCs, so they keep it. [docs/cc-map.md](docs/cc-map.md) lists each module's CCs; a test regenerates it from the built plugins and fails when it is stale. See [docs/USING.md](docs/USING.md#midi-mappings).
+
+- MIDI mappings: Learn now takes a note or channel pressure, as well as a CC. Channel pressure mappings never fired, as input dispatch passed only CCs and notes. A mapping now answers only on its learned channel; the channel was stored but not checked, so with the module on omni, CC n on any channel moved it.
+
 ## [0.7.0]
 
 This is a bug fix, consistency, and refactoring release. No new modules since 0.6.0, still 20 modules - but they behave a little more consistently and there are many usability tweaks.

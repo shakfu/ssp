@@ -38,6 +38,21 @@ Where a CV input, or a module's own modulation, moves a control, an orange mark 
 
 LS and RS pressed together open the general panel, which every module has. It holds the module's MIDI settings: MIDI channel, MIDI IN, MIDI OUT, Note In, and the MIDI automation that maps a CC, note or pressure to a parameter. A preset saves them. Inside `rack`, a module's compact view opens the panel with Up and Down pressed together.
 
+### MIDI mappings
+
+Learn maps a CC, a note or channel pressure to a control. Press Learn, turn the control's encoder, then send the message. A note drives the control by its velocity; its note off sets it to zero. A mapping answers only on the channel it was learned on.
+
+A CC with no mapping moves a control by default. The module's controls take the CCs the MIDI spec leaves undefined, in the order the module declares them; `sfct` gives each track 11 controls instead:
+
+| Controls | CCs |
+|-|-|
+| 1-18 | 14-31 |
+| 19-36 | 102-119 |
+| 37-42 | 85-90 |
+| 43, 44 | 3, 9 |
+
+In the script modules, `p1`..`p16` take CC 14-29; [cc-map.md](cc-map.md) lists every module's. A control with a mapping, and a CC with a mapping, leave this default. `prdt` and `csnd` have no default: their programs read CCs themselves. With two modules on one MIDI input, give each its own MIDI channel.
+
 ### CV mappings
 
 A CV mapping drives one of the module's controls from an input jack. Most modules have generic jacks `CV 1` to `CV 8` after their own for this (`sfct` has `CV 1` to `CV 6`); a mapping can also use any of the module's other jacks. The script modules map their In 1-8.

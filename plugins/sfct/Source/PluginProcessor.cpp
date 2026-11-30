@@ -215,6 +215,16 @@ AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createParameterLa
     return params;
 }
 
+std::vector<String> PluginProcessor::autoCcOrder() const {
+    // a linked follower copies its leader; Rec Lvl, pan and the setup controls are left out
+    static const char* const controls[] = { ID::on,    ID::play,  ID::rec,   ID::cut,       ID::rate, ID::start,
+                                            ID::end,   ID::level, ID::pre_level, ID::lpf,   ID::lp_mix };
+    std::vector<String> order;
+    for (unsigned t = 0; t < PAIRS; t++)
+        for (auto c : controls) order.push_back(getVoiceParamId(t * 2, c));
+    return order;
+}
+
 const String PluginProcessor::getInputBusName(int channelIndex) {
     if (channelIndex == I_IN_L) return "In L";
     if (channelIndex == I_IN_R) return "In R";

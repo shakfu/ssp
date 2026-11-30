@@ -16,6 +16,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 
@@ -26,6 +27,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 BUILD = ROOT / "build" / "plugins-host"
 LOCAL_MANIFEST = ROOT / "tools" / "py2rack" / "modules-local.json"
+CC_MAP = ROOT / "docs" / "cc-map.md"
 DEPS = ROOT / "build" / "deps" / "host"
 
 
@@ -879,6 +881,42 @@ def test_local_manifest_matches_the_plugins(plugins):
     if os.environ.get("UPDATE_MANIFEST"):
         LOCAL_MANIFEST.write_text(text)
     assert LOCAL_MANIFEST.exists() and LOCAL_MANIFEST.read_text() == text, "run UPDATE_MANIFEST=1 make test"
+
+
+def cc_table(host, plugin):
+    """(controls, [(cc, name)]) from the AutoCC element BaseProcessor saves under SSP_CC_TABLE"""
+    r = subprocess.run([host, so(plugin), "state"], capture_output=True, text=True, timeout=120,
+                       env={**os.environ, "SSP_CC_TABLE": "1"})
+    assert r.returncode == 0, r.stderr[-2000:]
+    xml = next(line for line in r.stdout.splitlines() if line.startswith("state "))
+    table = ElementTree.fromstring(xml[len("state "):].strip()).find("MIDI/AutoCC")
+    assert table is not None, f"{plugin}: no AutoCC in its state"
+    return int(table.get("controls")), [(c.get("cc"), c.get("name")) for c in table]
+
+
+def cc_map(tables):
+    """docs/cc-map.md, one table per module; a module with no CCs opts out"""
+    opt_out = sorted(m for m, (_, ccs) in tables.items() if not ccs)
+    out = ["# Default MIDI CCs", "",
+           "<!-- generated: UPDATE_CC_MAP=1 make test; see USING.md#midi-mappings -->", "",
+           "A CC with no mapping moves the control it names here. "
+           "A mapping on the control, or on the CC, replaces the default.", "",
+           "No default: " + ", ".join(f"`{m}`" for m in opt_out) + ". Their engines read CCs.", ""]
+    for module in sorted(m for m in tables if m not in opt_out):
+        controls, ccs = tables[module]
+        out += [f"## {module}", "", "| CC | Control |", "|-|-|"]
+        out += [f"| {cc} | {name} |" for cc, name in ccs]
+        if controls > len(ccs):
+            out += ["", f"The other {controls - len(ccs)} controls have no default."]
+        out.append("")
+    return "\n".join(out)
+
+
+def test_cc_map_matches_the_plugins(plugins):
+    text = cc_map({PRODUCTS[name]: cc_table(plugins, name) for name in PRODUCTS})
+    if os.environ.get("UPDATE_CC_MAP"):
+        CC_MAP.write_text(text)
+    assert CC_MAP.exists() and CC_MAP.read_text() == text, "run UPDATE_CC_MAP=1 make test"
 
 
 def orange_pixels(frame):
