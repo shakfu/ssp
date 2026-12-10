@@ -6,7 +6,7 @@ This section exclusively covers common code and issues. Each plugin should have 
 
 ## High
 
-- [ ] Device-test the MIDI CC automap and mapping fixes (`BaseProcessor`, deployed 2026-11-30). See [docs/USING.md](docs/USING.md#midi-mappings) and [docs/cc-map.md](docs/cc-map.md). Set MIDI IN on the general panel first.
+- [ ] Device-test the MIDI CC automap and mapping fixes (`BaseProcessor`, deployed 2026-11-30). See [docs/USING.md](docs/USING.md#midi-mappings) and [docs/cc-map.md](docs/cc-map.md). Set MIDI IN on the general panel first. Drive it with `make midisend`. Steps 1, 3-6 pass on SSP (2026-12-10, `chuk` with `examples/sequencer.ck`).
   1. `chuk`: CC 14-16 move P1-P3. CC 1, 7 and 64 move nothing.
   2. `rdio`: CC 14 moves A Station, CC 28 moves A/B.
   3. `chuk`: Learn CC 15 onto P1. CC 15 moves only P1; CC 14 then moves nothing.
